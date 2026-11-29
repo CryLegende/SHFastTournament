@@ -18,6 +18,7 @@ public class SHFastTournament extends JavaPlugin {
     private static SHFastTournament instance;
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
+    private RecordBook recordBook;
     // Non nul seulement avec SHNetwork : un seul tournoi pour tout le réseau, points et victoires en base
     private volatile NetworkTournaments network;
 
@@ -29,6 +30,7 @@ public class SHFastTournament extends JavaPlugin {
 
         // --- initialisation winsManager
         winsManager = new WinsManager(this);
+        recordBook = new RecordBook(new File(getDataFolder(), "records.yml"), getLogger());
 
         // --- registration PlaceholderAPI
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
@@ -58,6 +60,9 @@ public class SHFastTournament extends JavaPlugin {
     public void onDisable() {
         if (tournamentManager != null) {
             tournamentManager.shutdown();
+        }
+        if (recordBook != null) {
+            recordBook.save();
         }
         if (network != null) {
             network.disable();
@@ -129,6 +134,11 @@ public class SHFastTournament extends JavaPlugin {
 
     public WinsManager getWinsManager() {
         return winsManager;
+    }
+
+    /** Meilleur score de chaque joueur à chaque tournoi de ce serveur. */
+    RecordBook getRecordBook() {
+        return recordBook;
     }
 
     /** Victoires d'un joueur : celles du réseau (base) avec SHNetwork, wins.yml sinon. */

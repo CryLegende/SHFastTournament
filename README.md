@@ -20,6 +20,12 @@ Utilisé sur : **Opale**.
 
 Avec `SHNetwork`, un seul tournoi tourne pour tous les serveurs Opale (voir « Mode réseau »). Sans lui, le plugin se comporte comme sur un serveur seul : chaque serveur lance ses tournois, compte les points en mémoire et garde les victoires dans `wins.yml`.
 
+## Fin d'un tournoi, ce que lit le joueur
+
+Le classement du podium est envoyé à tout le monde. Ensuite, chaque participant connecté lit une ligne sur son **record à ce tournoi** : « Nouveau record ! 1 240 bloc(s) miné(s), contre 1 100 avant. », « Votre record est 1 510 bloc(s) miné(s). », ou à son premier passage « Premier passage sur ce tournoi, votre record est 240 bloc(s) miné(s). ». Un joueur hors du podium qui reçoit la récompense de participation lit avant « Vous finissez 4e avec 1 240 bloc(s) miné(s). ».
+
+Le record est le meilleur score du joueur à **chaque tournoi** (une entrée de `tournaments`, pas un type : mineur de pierre et mineur de fer comptent des choses différentes). Il est gardé dans `records.yml` de ce serveur (uuid, id du tournoi en minuscules, points arrondis) et écrit après chaque fin de tournoi. Un score qui s'affiche comme le record n'est pas un nouveau record. Avec SHNetwork, c'est le meneur qui conclut : les records ne sont pas gardés et la ligne de record n'est pas envoyée (la place en phrase l'est). Les textes sont `personal-place`, `record-new`, `record-first` et `record-current` de `messages.yml` ; un texte vide supprime la ligne.
+
 ## Dépendances
 
 - Optionnelles : `PlaceholderAPI`, `SHLogs`, `SHNetwork`
@@ -127,7 +133,9 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 <pre>
 plugins/SHFastTournament/
 ├── <a href="src/main/resources/config.yml">config.yml</a>
-└── <a href="src/main/resources/messages.yml">messages.yml</a>
+├── <a href="src/main/resources/messages.yml">messages.yml</a>
+├── wins.yml       victoires de chaque joueur (créé par le plugin)
+└── records.yml    meilleur score de chaque joueur à chaque tournoi (créé par le plugin)
 </pre>
 
 Les tables du mode réseau sont décrites dans <a href="sql/schema.sql">sql/schema.sql</a>.

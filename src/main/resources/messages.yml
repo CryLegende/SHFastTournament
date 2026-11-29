@@ -30,7 +30,15 @@ tournament-join:
 - '&f  ➥ &7Temps restant: &f%time-left% &8| &7Participants: &f%participants%'
 - ''
 results: '&f • &7(&e#%place%&7) &e%player% &7- %points% %points-name%'
-personal-results: 'Vous: &7(&e#%place%&7) - &e%points% %points-name%'
+# Fin du tournoi, après le classement. Pour un joueur connecté hors du podium qui reçoit une récompense : sa place.
+# Variables : %place% (4e), %points%, %points-name%. Vide = aucune ligne.
+personal-place: '&7Vous finissez &e%place% &7avec &e%points% &7%points-name%.'
+# Puis, pour chaque participant connecté, une seule ligne sur son record à ce tournoi (son meilleur score à ce tournoi, gardé
+# dans records.yml). Record battu, premier passage sur ce tournoi, record pas battu. Vide = aucune ligne.
+# Variables : %points% (ce score), %record% (le record d'avant), %points-name%, %event-name%.
+record-new: '&6&lNouveau record ! &a%points% &7%points-name%, contre &a%record% &7avant.'
+record-first: '&7Premier passage sur ce tournoi, votre record est &a%points% &7%points-name%.'
+record-current: '&7Votre record est &a%record% &7%points-name%.'
 no-participation: '&7&l« &6&lSH &8&l» &7Vous n''avez pas participé à ce mini tournoi'
 no-winner: '&7&l« &c&lSH &8&l» &fPersonne n''a participé à ce tournoi'
 # Message de l'action bar. Vide = désactivé. Variables : %points% %points-name% %time%

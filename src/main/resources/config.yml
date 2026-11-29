@@ -6,7 +6,8 @@
 # intervalle aléatoire, avec récompenses pour le top 3 et la participation.
 # Avec SHNetwork, un seul tournoi tourne pour tous les serveurs Opale (voir la
 # section 'reseau' plus bas).
-# Les messages sont dans 'messages.yml'.
+# Les messages sont dans 'messages.yml'. À la fin d'un tournoi, chaque participant connecté lit aussi une ligne sur son
+# record à ce tournoi (son meilleur score à chaque tournoi, gardé dans records.yml, wins.yml garde les victoires).
 #
 # Commandes (/shfasttournament, alias /tournament) :
 #   /shfasttournament start <id> [force]    Démarre un tournoi ('force' arrête celui en cours).

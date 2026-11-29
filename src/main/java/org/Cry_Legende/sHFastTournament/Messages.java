@@ -7,6 +7,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** Lecture de messages.yml. */
@@ -35,6 +38,12 @@ public final class Messages {
         }
         YamlConfiguration loaded = new YamlConfiguration();
         loaded.load(file);
+        // Un texte ajouté dans une nouvelle version s'affiche même si le fichier du serveur ne l'a pas encore
+        try (InputStream defaults = plugin.getResource("messages.yml")) {
+            if (defaults != null) {
+                loaded.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(defaults, StandardCharsets.UTF_8)));
+            }
+        }
         return loaded;
     }
 
@@ -49,7 +58,14 @@ public final class Messages {
     }
 
     public static String get(String key, String def) {
-        return messages.getString(key, def);
+        // Sans valeur par défaut explicite, getString lit celle du jar ; la valeur du code ne sert que si le jar n'a pas la clé
+        String value = messages.getString(key);
+        return value != null ? value : def;
+    }
+
+    /** Texte du fichier du serveur ou, à défaut, du jar ; vide si la clé n'existe nulle part (aucune ligne n'est alors envoyée). */
+    public static String get(String key) {
+        return get(key, "");
     }
 
     public static List<String> getList(String key) {

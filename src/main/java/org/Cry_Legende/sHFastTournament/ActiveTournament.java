@@ -535,6 +535,7 @@ public class ActiveTournament extends BukkitRunnable {
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', msg));
         }
         processRewards(ranking);
+        sendPersonalLines(ranking, threshold, saveRecords(ranking));
         String noParticipation = Messages.get("no-participation", "Vous n'avez pas participé à ce mini tournoi");
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!scores.has(player.getUniqueId())) {
@@ -542,6 +543,54 @@ public class ActiveTournament extends BukkitRunnable {
             }
         }
         SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
+    }
+
+    /**
+     * Garde le score de chaque participant (connecté ou non) comme record à ce tournoi s'il bat le précédent, et rend ce que
+     * chacun a obtenu. Les records restent à ce serveur : avec SHNetwork, c'est le meneur qui conclut et rien n'est gardé ici.
+     */
+    private Map<UUID, RecordBook.Outcome> saveRecords(List<Entry<UUID, Double>> ranking) {
+        RecordBook book = SHFastTournament.getInstance().getRecordBook();
+        Map<UUID, RecordBook.Outcome> outcomes = new HashMap<>();
+        for (Entry<UUID, Double> entry : ranking) {
+            long points = Math.round(entry.getValue());
+            if (points > 0) {
+                outcomes.put(entry.getKey(), book.submit(entry.getKey(), tournament.getId(), points));
+            }
+        }
+        // Écriture du fichier hors du fil principal
+        Bukkit.getScheduler().runTaskAsynchronously(SHFastTournament.getInstance(), book::save);
+        return outcomes;
+    }
+
+    /**
+     * Après les récompenses, pour chaque participant connecté : sa place s'il est hors du podium et récompensé (le podium
+     * se lit dans le classement), puis une seule ligne sur son record à ce tournoi.
+     */
+    private void sendPersonalLines(List<Entry<UUID, Double>> ranking, double participationThreshold, Map<UUID, RecordBook.Outcome> outcomes) {
+        EndLines.RecordTexts texts = new EndLines.RecordTexts(Messages.get("record-new"), Messages.get("record-first"), Messages.get("record-current"));
+        String placeTemplate = Messages.get("personal-place");
+        String eventName = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', tournament.getDisplayName()));
+        for (int i = 0; i < ranking.size(); i++) {
+            Entry<UUID, Double> entry = ranking.get(i);
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null) {
+                continue;
+            }
+            int rank = i + 1;
+            long points = Math.round(entry.getValue());
+            if (rank > 3 && entry.getValue() >= participationThreshold && !placeTemplate.isBlank()) {
+                player.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    EndLines.place(placeTemplate, rank, points, tournament.getPointsName())));
+            }
+            RecordBook.Outcome outcome = outcomes.get(entry.getKey());
+            if (outcome != null) {
+                String line = EndLines.record(outcome, points, tournament.getPointsName(), eventName, texts);
+                if (!line.isEmpty()) {
+                    player.sendMessage(ChatColor.translateAlternateColorCodes('&', line));
+                }
+            }
+        }
     }
 
     /**
@@ -593,12 +642,11 @@ public class ActiveTournament extends BukkitRunnable {
             if (player == null) {
                 continue;
             }
-            int scoreDisplay = (int) Math.round(entry.score());
-            String personalTemplate = Messages.get("personal-results", "Vous: &7(&e#%place%&7) - &e%points% %points-name%");
-            String personalMsg = personalTemplate.replace("%place%", String.valueOf(entry.place()))
-                .replace("%points%", String.valueOf(scoreDisplay))
-                .replace("%points-name%", tournament.getPointsName());
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', personalMsg));
+            String placeTemplate = Messages.get("personal-place");
+            if (!placeTemplate.isBlank()) {
+                player.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                    EndLines.place(placeTemplate, entry.place(), Math.round(entry.score()), tournament.getPointsName())));
+            }
         }
         String noParticipation = Messages.get("no-participation", "Vous n'avez pas participé à ce mini tournoi");
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -663,19 +711,6 @@ public class ActiveTournament extends BukkitRunnable {
                         SHFastTournament.getInstance().getLogger().warning("Log de récompense impossible pour " + playerName + " : " + e.getMessage());
                     }
                 }
-            }
-            // Message personnel pour les joueurs hors top3 qui reçoivent une récompense
-            if (rank > 3 && entry.getValue() >= participationThreshold) {
-                Player player = Bukkit.getPlayer(entry.getKey());
-                if (player == null) {
-                    continue;
-                }
-                int scoreDisplay = (int) Math.round(entry.getValue());
-                String personalTemplate = Messages.get("personal-results", "Vous: &7(&e#%place%&7) - &e%points% %points-name%");
-                String personalMsg = personalTemplate.replace("%place%", String.valueOf(rank))
-                    .replace("%points%", String.valueOf(scoreDisplay))
-                    .replace("%points-name%", tournament.getPointsName());
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', personalMsg));
             }
         }
     }
