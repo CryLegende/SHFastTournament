@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHFastTournament;
 
+import org.Cry_Legende.sHFastTournament.network.TournamentDatabase;
 import org.Cry_Legende.sHFastTournament.network.TournamentDatabase.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
@@ -143,14 +144,8 @@ public class ActiveTournament extends BukkitRunnable {
 
     /** Son et messages de début. */
     private void announceStart() {
-        String soundStr = SHFastTournament.getInstance().getConfig().getString("settings.sounds.tournament-start", "ENTITY_EXPERIENCE_ORB_PICKUP");
-        org.bukkit.Sound startSound = sound(soundStr);
-        if (startSound != null) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                player.playSound(player.getLocation(), startSound, 1.0f, 1.0f);
-            }
-        } else {
-            Bukkit.getLogger().warning("Son invalide pour tournament-start: " + soundStr);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            playSound(player, "tournament-start");
         }
         List<String> startMessages = Messages.getList("tournament-start");
         for (String line : startMessages) {
@@ -158,6 +153,49 @@ public class ActiveTournament extends BukkitRunnable {
                 .replace("%duration%", tournament.getTime() + " min")
                 .replace("%description%", tournament.getDescription());
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', msg));
+        }
+    }
+
+    /**
+     * Joue à {@code player} le son settings.sounds.{@code key}, avec {@code key}-volume et {@code key}-pitch.
+     * Vide ou none : aucun son. Un nom inconnu est signalé en console et ne joue rien.
+     */
+    private static void playSound(Player player, String key) {
+        FileConfiguration config = SHFastTournament.getInstance().getConfig();
+        String path = "settings.sounds." + key;
+        String raw = config.getString(path, "");
+        if ("tournament-end-reward".equals(key) && !config.isSet(path) && config.isSet("settings.sounds.tournament-end")) {
+            // Ancienne clé unique de fin (avant la séparation par place) : elle reste le son des places payées
+            raw = config.getString("settings.sounds.tournament-end", "");
+        }
+        if (raw == null || raw.isBlank() || raw.trim().equalsIgnoreCase("none")) return;
+        org.bukkit.Sound sound = sound(raw);
+        if (sound == null) {
+            Bukkit.getLogger().warning("Son invalide pour " + key + ": " + raw);
+            return;
+        }
+        player.playSound(player.getLocation(), sound,
+            (float) config.getDouble(path + "-volume", 1.0), (float) config.getDouble(path + "-pitch", 1.0));
+    }
+
+    /**
+     * Sons de fin, chacun pour soi : le 1er récompensé entend tournament-end-first, les autres places payées
+     * tournament-end-reward, les participants sans récompense tournament-end-participant, les autres joueurs
+     * tournament-end-others. {@code tiers} = palier de chaque participant (top1, top2, top3, participation, none).
+     */
+    private static void playEndSounds(Map<UUID, String> tiers) {
+        FileConfiguration config = SHFastTournament.getInstance().getConfig();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            String tier = tiers.get(player.getUniqueId());
+            String key;
+            if (tier == null) {
+                key = "tournament-end-others";
+            } else if (TournamentDatabase.NO_TIER.equals(tier) || config.getStringList("settings.rewards." + tier).isEmpty()) {
+                key = "tournament-end-participant";
+            } else {
+                key = "top1".equals(tier) ? "tournament-end-first" : "tournament-end-reward";
+            }
+            playSound(player, key);
         }
     }
 
@@ -449,7 +487,6 @@ public class ActiveTournament extends BukkitRunnable {
         }
         playerBossBars.clear();
 
-        playEndSound();
         List<Entry<UUID, Double>> ranking = new ArrayList<>(scores.snapshot().entrySet());
         ranking.sort((a, b) -> {
             int cmp = Double.compare(b.getValue(), a.getValue());
@@ -460,6 +497,13 @@ public class ActiveTournament extends BukkitRunnable {
             }
             return cmp;
         });
+        // Même seuil de participation que processRewards
+        double threshold = ranking.size() >= 3 ? ranking.get(2).getValue() * 0.5 : 0;
+        Map<UUID, String> tiers = new HashMap<>();
+        for (int i = 0; i < ranking.size(); i++) {
+            tiers.put(ranking.get(i).getKey(), Ranking.tier(i + 1, ranking.get(i).getValue(), threshold));
+        }
+        playEndSounds(tiers);
         if (ranking.isEmpty()) {
             String noWinner = Messages.get("no-winner", "Personne n'a participé à ce tournoi");
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', noWinner));
@@ -500,18 +544,6 @@ public class ActiveTournament extends BukkitRunnable {
         SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
     }
 
-    private static void playEndSound() {
-        String soundStr = SHFastTournament.getInstance().getConfig().getString("settings.sounds.tournament-end", "ENTITY_PLAYER_LEVELUP");
-        org.bukkit.Sound endSound = sound(soundStr);
-        if (endSound != null) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                player.playSound(player.getLocation(), endSound, 1.0f, 1.0f);
-            }
-        } else {
-            Bukkit.getLogger().warning("Son invalide pour tournament-end: " + soundStr);
-        }
-    }
-
     /**
      * Tournoi partagé : annonce la fin telle que le meneur l'a publiée (classement complet, du premier au dernier).
      * Mêmes textes et même ordre que la fin d'un tournoi local ; les récompenses sont données par le meneur.
@@ -523,7 +555,11 @@ public class ActiveTournament extends BukkitRunnable {
         }
         playerBossBars.clear();
 
-        playEndSound();
+        Map<UUID, String> tiers = new HashMap<>();
+        for (Result entry : ranking) {
+            tiers.put(entry.uuid(), entry.tier() == null ? TournamentDatabase.NO_TIER : entry.tier());
+        }
+        playEndSounds(tiers);
         if (ranking.isEmpty()) {
             String noWinner = Messages.get("no-winner", "Personne n'a participé à ce tournoi");
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', noWinner));

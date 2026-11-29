@@ -51,10 +51,28 @@ settings:
     - SURVIVAL
     - ADVENTURE
 
-  # Sons joués à tous les joueurs au début et à la fin d'un tournoi.
+  # Sons du tournoi : chaque son a son volume (-volume) et sa hauteur (-pitch). Vide ou none : aucun son.
   sounds:
-    tournament-start: ENTITY_EXPERIENCE_ORB_PICKUP
-    tournament-end: ENTITY_PLAYER_LEVELUP
+    # Début d'un tournoi, joué à tous les joueurs.
+    tournament-start: BLOCK_NOTE_BLOCK_BELL
+    tournament-start-volume: 1.0
+    tournament-start-pitch: 1.0
+    # Fin, pour le 1er (s'il a une récompense).
+    tournament-end-first: UI_TOAST_CHALLENGE_COMPLETE
+    tournament-end-first-volume: 0.5
+    tournament-end-first-pitch: 1.0
+    # Fin, pour les autres joueurs récompensés (2e, 3e, participation).
+    tournament-end-reward: ENTITY_PLAYER_LEVELUP
+    tournament-end-reward-volume: 0.5
+    tournament-end-reward-pitch: 1.0
+    # Fin, pour les participants sans récompense.
+    tournament-end-participant: BLOCK_NOTE_BLOCK_CHIME
+    tournament-end-participant-volume: 0.6
+    tournament-end-participant-pitch: 1.0
+    # Fin, pour les joueurs qui n'ont pas participé.
+    tournament-end-others: ""
+    tournament-end-others-volume: 0.6
+    tournament-end-others-pitch: 1.0
 
   # Commandes console exécutées pour chaque place du classement. %player% est le nom du joueur.
   # La participation récompense les joueurs au-delà du 3e dont les points atteignent la moitié de ceux du 3e.
