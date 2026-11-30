@@ -26,20 +26,16 @@ Le classement du podium est envoyé à tout le monde. Ensuite, chaque participan
 
 Le record est le meilleur score du joueur à **chaque tournoi** (une entrée de `tournaments`, pas un type : mineur de pierre et mineur de fer comptent des choses différentes). Il est gardé dans `records.yml` de ce serveur (uuid, id du tournoi en minuscules, points arrondis) et écrit après chaque fin de tournoi. Un score qui s'affiche comme le record n'est pas un nouveau record. Avec SHNetwork, c'est le meneur qui conclut : les records ne sont pas gardés et la ligne de record n'est pas envoyée (la place en phrase l'est). Les textes sont `personal-place`, `record-new`, `record-first` et `record-current` de `messages.yml` ; un texte vide supprime la ligne.
 
-## Dépendances
-
-- Optionnelles : `PlaceholderAPI`, `SHLogs`, `SHNetwork`
-
 ## Logs
 
 Chaque récompense donnée en fin de tournoi est écrite dans SHLogs, dans le fichier `recompenses` : une ligne par joueur, avec le tournoi, la place et la récompense. Le fichier, le texte de la ligne et le texte de chaque récompense se règlent dans `settings.log`. Sans SHLogs, la ligne est écrite dans la console.
 
 ## Mode réseau (SHNetwork)
 
-Quand `SHNetwork` est installé et que `reseau.actif` vaut `true`, tous les serveurs partagent le même tournoi. Les tournois comptent l'activité dans tous les mondes sauf ceux de `worlds-blacklist` (`spawn`, `arene`) : ils se jouent sur les îles, donc sur les deux serveurs.
+Quand `SHNetwork` est installé et que `reseau.actif` vaut `true`, tous les serveurs partagent le même tournoi. Les tournois comptent l'activité dans tous les mondes sauf ceux de `worlds-blacklist` (`spawn`, `arene`) : ils se jouent sur les îles, donc sur tous les serveurs.
 
 - **Même tournoi, même heure.** Le tournoi ouvert est écrit dans la table `fasttournament_runs` avec son heure de fin. Le serveur qui le lance publie `start` sur le canal `fasttournament` : tous les serveurs, le leur compris, affichent le même message, la même boss bar et le même compte à rebours. Un joueur qui se connecte sur l'un ou l'autre reçoit le message « tournoi en cours ». Un serveur qui démarre en pleine partie (ou qui a perdu un message) retrouve le tournoi dans la base, sans annonce de début.
-- **Points additionnés.** Chaque serveur compte les actions de ses joueurs comme avant et envoie ses nouveaux points à la base toutes les `reseau.synchro-ms` millisecondes, par `score = score + ?` : les serveurs s'additionnent, dans n'importe quel ordre. Il relit ensuite les points de tout le monde pour la boss bar (rang et participants du réseau entier). Les points d'un joueur sont toujours dans une seule couche à la fois (en attente, en cours d'envoi, ou déjà relevés), donc son total ne baisse ni ne double pendant une synchronisation.
+- **Points additionnés.** Chaque serveur compte les actions de ses joueurs et envoie ses nouveaux points à la base toutes les `reseau.synchro-ms` millisecondes, par `score = score + ?` : les serveurs s'additionnent, dans n'importe quel ordre. Il relit ensuite les points de tout le monde pour la boss bar (rang et participants du réseau entier). Les points d'un joueur sont toujours dans une seule couche à la fois (en attente, en cours d'envoi, ou déjà relevés), donc son total ne baisse ni ne double pendant une synchronisation.
 - **Changement de serveur en cours de tournoi.** Les points marqués sur l'ancien serveur partent à son prochain tour, ceux du nouveau s'y ajoutent : rien n'est perdu ni compté deux fois. Le départ du joueur n'attend pas la base. Seul un arrêt brutal (`kill -9`) de l'ancien serveur peut perdre les points marqués depuis son dernier envoi, soit `synchro-ms` au plus.
 - **L'heure de fin est la même partout.** Passé cette heure, plus aucun serveur ne compte de point. Le meneur laisse `reseau.delai-conclusion-secondes` secondes aux serveurs pour envoyer leurs derniers points, puis conclut.
 - **Meneur.** La tâche de meneur `shfasttournament` n'appartient qu'à un serveur à la fois. Lui seul tire les tournois automatiques, avec les mêmes règles qu'un serveur seul : `minimum-players` compte les joueurs de tout le réseau (`online()` de SHNetwork), `interval` est décompté par lui seul, et le tournoi est tiré au hasard parmi ceux qui sont `enabled`. Il conclut aussi chaque tournoi.
@@ -50,7 +46,7 @@ Quand `SHNetwork` est installé et que `reseau.actif` vaut `true`, tous les serv
   4. il réserve la récompense de chaque joueur (`paid` de 0 à 1, un seul appelant gagne) puis envoie ses commandes par `runFor` de SHNetwork : exécutées une seule fois, sur le serveur où se trouve le joueur, ou à sa prochaine connexion s'il est parti. La ligne SHLogs (`recompenses`) est écrite sur le meneur.
 - **Si le meneur tombe.** Un autre serveur devient meneur en quelques secondes. Il reprend les tournois `RUNNING` (il les conclut à leur heure de fin) et `ENDING` (il termine ce qui ne l'est pas : classement déjà écrit, récompenses non réservées). Il ne lance jamais de second planificateur : l'ancien meneur arrête le sien en perdant la tâche, et la base refuse un deuxième tournoi ouvert. Le délai avant le prochain tournoi automatique repart à zéro. Un tournoi sans conclusion plus de `reseau.abandon-apres-minutes` minutes après son heure de fin (aucun meneur pendant tout ce temps) est abandonné sans récompense.
 - **Arrêt d'un serveur.** Il envoie ses points en attente et ne touche pas au tournoi : il continue sur les autres serveurs, et le serveur le retrouve en redémarrant s'il n'est pas terminé. Un redémarrage de tous les serveurs en plein tournoi ne l'interrompt donc pas.
-- **Commandes.** `/shfasttournament start`, `stop`, `custom` et `status` marchent depuis n'importe quel serveur. `start` et `stop` s'appuient sur la base (un seul tournoi ouvert, une seule conclusion), donc elles marchent même sans meneur ; `start ... force` arrête le tournoi ouvert puis en lance un autre. `custom <id> <joueur>` ajoute le point à un joueur connecté sur ce serveur ou sur un autre (`SHCrates` l'appelle pour `BOX` depuis n'importe quel serveur ; `SHMiniKOTH` et `SHEasterBunny` sont sur Opale-1).
+- **Commandes.** `/shfasttournament start`, `stop`, `custom` et `status` marchent depuis n'importe quel serveur. `start` et `stop` s'appuient sur la base (un seul tournoi ouvert, une seule conclusion), donc elles marchent même sans meneur ; `start ... force` arrête le tournoi ouvert puis en lance un autre. `custom <id> <joueur>` ajoute le point à un joueur connecté sur ce serveur ou sur un autre (`SHCrates` l'appelle pour `BOX` depuis n'importe quel serveur).
 - **Messages perdus.** Les serveurs relisent la base à chaque synchronisation : un `stop` perdu est rattrapé, un `start` perdu l'est dans les `reseau.veille-secondes` secondes. Un `end` perdu laisse la boss bar à 00:00 jusqu'à 30 secondes après la conclusion prévue, puis le serveur ferme son tournoi sans classement (les récompenses sont données quand même).
 
 La section `tournaments` et les récompenses de `settings` doivent être les mêmes sur tous les serveurs (le meneur donne les récompenses de sa config ; les autres serveurs comptent selon la leur). Les horloges des serveurs doivent être synchronisées (même machine ou NTP) : l'heure de fin est une heure absolue.
@@ -77,30 +73,9 @@ Au démarrage, la console indique `SHNetwork détecté : un seul tournoi pour to
 
 ### Essayer rapidement
 
-- `/shfasttournament start <id>` sur n'importe quel serveur lance le tournoi partout, sans tenir compte de `minimum-players`. `/shfasttournament status` donne le même résultat sur les deux serveurs.
+- `/shfasttournament start <id>` sur n'importe quel serveur lance le tournoi partout, sans tenir compte de `minimum-players`. `/shfasttournament status` donne le même résultat sur chaque serveur.
 - `/shfasttournament custom <id> <joueur>` sur un tournoi `CUSTOM` ajoute un point au joueur, où qu'il soit.
-- Arrêter le serveur meneur : l'autre reprend la tâche, conclut le tournoi à son heure de fin et recommence à décompter `interval`.
-
-## Commandes
-
-Alias de `/shfasttournament` : `/tournament` (utilisé par les caisses et le KOTH, qui appellent aussi `shfasttournament:tournament custom ...`). Sans argument, la commande affiche les sous-commandes que l'expéditeur a le droit d'utiliser ; elle marche depuis la console.
-
-| Commande | Description | Permission |
-|---|---|---|
-| `/shfasttournament start <id> [force]` | Démarre un tournoi (`force` arrête celui en cours). | `shfasttournament.admin.start` |
-| `/shfasttournament stop` | Arrête le tournoi en cours. | `shfasttournament.admin.stop` |
-| `/shfasttournament info` | Liste les tournois activés. | `shfasttournament.admin.info` |
-| `/shfasttournament status` | Statut du tournoi en cours. | `shfasttournament.admin.status` |
-| `/shfasttournament custom <id> <joueur>` | Ajoute un point à un joueur dans un tournoi `CUSTOM`. | `shfasttournament.admin.custom` |
-| `/shfasttournament import` | Avec SHNetwork : reprend les victoires de `wins.yml` dans la base du réseau. | `shfasttournament.admin.import` |
-| `/shfasttournament reload` | Relit `config.yml` et `messages.yml` (réglages, récompenses, tournois). Un tournoi en cours finit avec ses anciennes définitions ; si un fichier est invalide, l'ancienne configuration reste active ; `wins.yml` et la base ne sont pas touchés ; la section `reseau` n'est lue qu'au démarrage. | `shfasttournament.admin.reload` |
-
-## Permissions
-
-| Permission | Description | Par défaut |
-|---|---|---|
-| `shfasttournament.admin` | Toutes les commandes d'administration. | `op` |
-| `shfasttournament.admin.<start\|stop\|info\|status\|custom\|import\|reload>` | Une permission par sous-commande. | `op` |
+- Arrêter le serveur meneur : un autre reprend la tâche, conclut le tournoi à son heure de fin et recommence à décompter `interval`.
 
 ## Tournois JUMP
 
@@ -125,6 +100,37 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 - Exemple, le tournoi `Cookie-mobile` : `PLACEHOLDER` sur les clics du Cookie Clicker, avec
   `shcookieclicker moving %seconds%` au début et `shcookieclicker moving off` à la fin (le cookie change de place
   tous les 3 clics : il faut viser, un autoclic ne marque rien).
+
+## Dépendances
+
+- Optionnelles : `PlaceholderAPI`, `SHLogs`, `SHNetwork`
+
+## Commandes
+
+Les caisses et le KOTH l'appellent par son alias `/tournament`, ou par `shfasttournament:tournament custom ...`. Sans argument, la commande affiche les sous-commandes que l'expéditeur a le droit d'utiliser ; elle marche depuis la console.
+
+| Commande | Alias | Description | Permission |
+|---|---|---|---|
+| `/shfasttournament start <id> [force]` | `/tournament` | Démarre un tournoi (`force` arrête celui en cours). | `shfasttournament.admin.start` |
+| `/shfasttournament stop` | `/tournament` | Arrête le tournoi en cours. | `shfasttournament.admin.stop` |
+| `/shfasttournament info` | `/tournament` | Liste les tournois activés. | `shfasttournament.admin.info` |
+| `/shfasttournament status` | `/tournament` | Statut du tournoi en cours. | `shfasttournament.admin.status` |
+| `/shfasttournament custom <id> <joueur>` | `/tournament` | Ajoute un point à un joueur dans un tournoi `CUSTOM`. | `shfasttournament.admin.custom` |
+| `/shfasttournament import` | `/tournament` | Avec SHNetwork : reprend les victoires de `wins.yml` dans la base du réseau. | `shfasttournament.admin.import` |
+| `/shfasttournament reload` | `/tournament` | Relit `config.yml` et `messages.yml` (réglages, récompenses, tournois). Un tournoi en cours finit avec ses anciennes définitions ; si un fichier est invalide, l'ancienne configuration reste active ; `wins.yml` et la base ne sont pas touchés ; la section `reseau` n'est lue qu'au démarrage. | `shfasttournament.admin.reload` |
+
+## Permissions
+
+| Permission | Description | Par défaut |
+|---|---|---|
+| `shfasttournament.admin` | Toutes les commandes d'administration. | `op` |
+| `shfasttournament.admin.start` | `/shfasttournament start`. | `op` |
+| `shfasttournament.admin.stop` | `/shfasttournament stop`. | `op` |
+| `shfasttournament.admin.info` | `/shfasttournament info`. | `op` |
+| `shfasttournament.admin.status` | `/shfasttournament status`. | `op` |
+| `shfasttournament.admin.custom` | `/shfasttournament custom`. | `op` |
+| `shfasttournament.admin.import` | `/shfasttournament import`. | `op` |
+| `shfasttournament.admin.reload` | `/shfasttournament reload`. | `op` |
 
 ## Configuration
 
