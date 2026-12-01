@@ -3,8 +3,6 @@ package org.Cry_Legende.sHFastTournament;
 import org.Cry_Legende.sHFastTournament.network.TournamentDatabase;
 import org.Cry_Legende.sHFastTournament.network.TournamentDatabase.Result;
 import org.bukkit.Bukkit;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.ChatColor;
 import org.bukkit.boss.BossBar;
 import org.bukkit.boss.BarColor;
@@ -150,7 +148,7 @@ public class ActiveTournament extends BukkitRunnable {
         List<String> startMessages = Messages.getList("tournament-start");
         for (String line : startMessages) {
             String msg = line.replace("%event-name%", tournament.getDisplayName())
-                .replace("%duration%", tournament.getTime() + " min")
+                .replace("%duration%", Messages.get("duration", "%minutes% min").replace("%minutes%", String.valueOf(tournament.getTime())))
                 .replace("%description%", tournament.getDescription());
             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', msg));
         }
@@ -201,17 +199,7 @@ public class ActiveTournament extends BukkitRunnable {
 
     /** Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). */
     private static org.bukkit.Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
-        }
-        try {
-            return (org.bukkit.Sound) org.bukkit.Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
+        return NomsJeu.son(raw, null, null);
     }
 
     public Tournament getTournament() {
@@ -298,7 +286,7 @@ public class ActiveTournament extends BukkitRunnable {
         int remainingSeconds = getRemainingSeconds();
         int scoreDisplay = (int) Math.round(scores.get(player.getUniqueId()));
         int participants = getParticipantCount();
-        String rank = "-";
+        String rank = Messages.get("no-rank", "-");
         int computedRank = getPlayerRank(player.getUniqueId());
         if (computedRank > 0) {
             rank = String.valueOf(computedRank);
@@ -498,7 +486,7 @@ public class ActiveTournament extends BukkitRunnable {
             return cmp;
         });
         // Même seuil de participation que processRewards
-        double threshold = ranking.size() >= 3 ? ranking.get(2).getValue() * 0.5 : 0;
+        double threshold = ranking.size() >= 3 ? ranking.get(2).getValue() * SHFastTournament.participationThreshold() : 0;
         Map<UUID, String> tiers = new HashMap<>();
         for (int i = 0; i < ranking.size(); i++) {
             tiers.put(ranking.get(i).getKey(), Ranking.tier(i + 1, ranking.get(i).getValue(), threshold));
@@ -661,7 +649,7 @@ public class ActiveTournament extends BukkitRunnable {
         // Calculer le seuil de récompense de participation
         double participationThreshold = 0;
         if (ranking.size() >= 3) {
-            participationThreshold = ranking.get(2).getValue() * 0.5;
+            participationThreshold = ranking.get(2).getValue() * SHFastTournament.participationThreshold();
         }
 
         for (int i = 0; i < ranking.size(); i++) {

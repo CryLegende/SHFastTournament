@@ -10,12 +10,19 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.logging.Level;
 
 public class SHFastTournament extends JavaPlugin {
 
+    /** Sections de contenu de config.yml : les exemples du jar n'y sont jamais ajoutés. */
+    private static final String[] CONTENUS = {"tournaments", "settings.rewards", "settings.log.rewards"};
+
     private static SHFastTournament instance;
+    private FileConfiguration config;
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
     private RecordBook recordBook;
@@ -26,7 +33,7 @@ public class SHFastTournament extends JavaPlugin {
     public void onEnable() {
         instance = this;
         declarerPermissions();
-        saveDefaultConfig();
+        reloadConfig();
         Messages.load(this);
 
         // --- initialisation winsManager
@@ -79,18 +86,19 @@ public class SHFastTournament extends JavaPlugin {
      * @return null si tout est rechargé, sinon le fichier et l'erreur
      */
     String reload() {
+        FileConfiguration loadedConfig;
         try {
-            new YamlConfiguration().load(new File(getDataFolder(), "config.yml"));
+            loadedConfig = FichierConfig.charger(this, "config.yml", CONTENUS);
         } catch (IOException | InvalidConfigurationException e) {
-            return "config.yml : " + Messages.describe(e);
+            return "config.yml : " + Messages.describe(e).replaceFirst("^config\\.yml : ", "");
         }
         FileConfiguration loadedMessages;
         try {
             loadedMessages = Messages.read(this);
         } catch (IOException | InvalidConfigurationException e) {
-            return "messages.yml : " + Messages.describe(e);
+            return "messages.yml : " + Messages.describe(e).replaceFirst("^messages\\.yml : ", "");
         }
-        reloadConfig();
+        config = loadedConfig;
         Messages.apply(loadedMessages);
         tournamentManager.loadTournaments();
         return null;
@@ -131,6 +139,42 @@ public class SHFastTournament extends JavaPlugin {
             }
             getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable, tournois locaux à ce serveur : " + e);
         }
+    }
+
+    /**
+     * config.yml du serveur, complété des options nouvelles du jar (les tournois et les récompenses du jar ne sont jamais
+     * ajoutés), avec celui du jar en valeurs par défaut.
+     */
+    @Override
+    public FileConfiguration getConfig() {
+        if (config == null) {
+            reloadConfig();
+        }
+        return config;
+    }
+
+    /** Relit config.yml. Illisible : les valeurs du jar s'appliquent et l'erreur est écrite dans la console. */
+    @Override
+    public void reloadConfig() {
+        try {
+            config = FichierConfig.charger(this, "config.yml", CONTENUS);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().severe("config.yml illisible, valeurs du jar utilisées : " + Messages.describe(e));
+            YamlConfiguration empty = new YamlConfiguration();
+            try (InputStream in = getResource("config.yml")) {
+                if (in != null) {
+                    empty.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+                }
+            } catch (IOException ex) {
+                getLogger().warning("config.yml du jar illisible : " + ex.getMessage());
+            }
+            config = empty;
+        }
+    }
+
+    /** Part des points du 3e qu'un joueur classé après lui doit atteindre pour la récompense de participation. */
+    static double participationThreshold() {
+        return getInstance().getConfig().getDouble("settings.participation-threshold", 0.5);
     }
 
     public WinsManager getWinsManager() {

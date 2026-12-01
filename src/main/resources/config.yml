@@ -75,8 +75,13 @@ settings:
     tournament-end-others-volume: 0.6
     tournament-end-others-pitch: 1.0
 
+  # Part des points du 3e qu'un joueur classé après lui doit atteindre pour la récompense de participation
+  # (0.5 = la moitié, 0 = tous les participants).
+  participation-threshold: 0.5
+
   # Commandes console exécutées pour chaque place du classement. %player% est le nom du joueur.
-  # La participation récompense les joueurs au-delà du 3e dont les points atteignent la moitié de ceux du 3e.
+  # La participation récompense les joueurs au-delà du 3e dont les points atteignent la part 'participation-threshold'
+  # de ceux du 3e.
   rewards:
     top1:
     - tell %player% Vous avez fini 1er !

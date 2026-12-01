@@ -13,20 +13,24 @@ import static org.Cry_Legende.sHFastTournament.network.TournamentDatabase.NO_TIE
 /**
  * Classement final d'un tournoi en réseau, avec les mêmes règles qu'un tournoi local : points décroissants, à égalité
  * l'ordre alphabétique des pseudos ; les trois premiers ont leur récompense, les suivants celle de participation s'ils
- * atteignent la moitié des points du troisième (sans seuil quand ils ne sont pas trois).
+ * atteignent une part des points du troisième (settings.participation-threshold, sans seuil quand ils ne sont pas trois).
  */
 final class Ranking {
 
     private Ranking() {
     }
 
-    /** Classe tous les participants. La première place est la 1. */
-    static List<Result> rank(Collection<Score> scores) {
+    /**
+     * Classe tous les participants. La première place est la 1.
+     *
+     * @param participationRatio part des points du 3e à atteindre pour la participation (0.5 = la moitié)
+     */
+    static List<Result> rank(Collection<Score> scores, double participationRatio) {
         List<Score> sorted = new ArrayList<>(scores);
         sorted.sort(Comparator.comparingDouble(Score::score).reversed()
             .thenComparing(Score::name, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(s -> s.uuid().toString()));
-        double threshold = sorted.size() >= 3 ? sorted.get(2).score() * 0.5 : 0;
+        double threshold = sorted.size() >= 3 ? sorted.get(2).score() * participationRatio : 0;
         List<Result> out = new ArrayList<>(sorted.size());
         for (int i = 0; i < sorted.size(); i++) {
             Score s = sorted.get(i);

@@ -624,7 +624,7 @@ final class NetworkTournaments implements Listener {
             if (results.isEmpty()) {
                 List<Score> scores = db.scores(runId);
                 if (!scores.isEmpty()) {
-                    db.saveResults(runId, Ranking.rank(scores));
+                    db.saveResults(runId, Ranking.rank(scores, SHFastTournament.participationThreshold()));
                     results = db.results(runId);
                 }
             }

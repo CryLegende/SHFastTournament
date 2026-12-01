@@ -15,6 +15,8 @@ tournament-start:
 - '&f███&8█&f█&8█&f█&8█&f█       &7[ &a%event-name% &7] &8(%duration%)'
 - '&f█&8███&f█&8█&f█&8█&f█ &7%description%'
 - '&f█████████'
+# Texte de %duration% dans tournament-start. %minutes% = durée du tournoi en minutes.
+duration: '%minutes% min'
 tournament-end:
 - ''
 - '&7&l« &5&lMini tournoi &8&l» &7Fin du tournoi: &a%event-name%'
@@ -44,6 +46,8 @@ no-winner: '&7&l« &c&lSH &8&l» &fPersonne n''a participé à ce tournoi'
 # Message de l'action bar. Vide = désactivé. Variables : %points% %points-name% %time%
 actionbar: ''
 boss-bar: '&5&lMini tournoi: &e%event-name% &7- &e%points% &7%points-name% - (&f%time%&7)'
+# Texte de %rank% dans la boss bar tant que le joueur n'a marqué aucun point.
+no-rank: '-'
 no-perm: '&7&l« &f&lSH &8&l» &fCommande inconnue, essayer autre chose.'
 stop-success: '&7&l« &a&lSH &8&l» &7Le mini tournoi en cours a été arrêté.'
 start-forced: '&7&l« &e&lSH &8&l» &7Le tournoi en cours a été arrêté par la commande &eforce&7.'

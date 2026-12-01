@@ -27,7 +27,7 @@ class RankingTest {
     @Test
     void podiumThenParticipationFromHalfTheThirdScore() {
         // le 3e a 10 points : la participation commence à 5
-        List<Result> ranking = Ranking.rank(List.of(score("a", 10), score("b", 30), score("c", 20), score("d", 9), score("e", 4)));
+        List<Result> ranking = Ranking.rank(List.of(score("a", 10), score("b", 30), score("c", 20), score("d", 9), score("e", 4)), 0.5);
         assertEquals(List.of("b", "c", "a", "d", "e"), names(ranking));
         assertEquals(List.of("top1", "top2", "top3", "participation", "none"), tiers(ranking));
         assertEquals(List.of(1, 2, 3, 4, 5), ranking.stream().map(Result::place).toList());
@@ -35,30 +35,30 @@ class RankingTest {
 
     @Test
     void scoreEqualToTheThresholdIsRewarded() {
-        List<Result> ranking = Ranking.rank(List.of(score("a", 10), score("b", 20), score("c", 30), score("d", 5), score("e", 4.9)));
+        List<Result> ranking = Ranking.rank(List.of(score("a", 10), score("b", 20), score("c", 30), score("d", 5), score("e", 4.9)), 0.5);
         assertEquals(List.of("top1", "top2", "top3", "participation", "none"), tiers(ranking));
     }
 
     @Test
     void tiesAreBrokenByNameIgnoringCase() {
-        List<Result> ranking = Ranking.rank(List.of(score("zed", 5), score("Bob", 5), score("alice", 5)));
+        List<Result> ranking = Ranking.rank(List.of(score("zed", 5), score("Bob", 5), score("alice", 5)), 0.5);
         assertEquals(List.of("alice", "Bob", "zed"), names(ranking));
     }
 
     @Test
     void fewerThanThreePlayersAreAllOnTheirPodium() {
-        assertEquals(List.of("top1", "top2"), tiers(Ranking.rank(List.of(score("a", 1), score("b", 2)))));
-        assertEquals(List.of("top1"), tiers(Ranking.rank(List.of(score("a", 0)))));
+        assertEquals(List.of("top1", "top2"), tiers(Ranking.rank(List.of(score("a", 1), score("b", 2)), 0.5)));
+        assertEquals(List.of("top1"), tiers(Ranking.rank(List.of(score("a", 0)), 0.5)));
     }
 
     @Test
     void thirdWithZeroPointsRewardsEveryParticipant() {
-        List<Result> ranking = Ranking.rank(List.of(score("a", 3), score("b", 2), score("c", 0), score("d", 0)));
+        List<Result> ranking = Ranking.rank(List.of(score("a", 3), score("b", 2), score("c", 0), score("d", 0)), 0.5);
         assertEquals("participation", ranking.get(3).tier());
     }
 
     @Test
     void nobodyMeansNoRanking() {
-        assertTrue(Ranking.rank(List.of()).isEmpty());
+        assertTrue(Ranking.rank(List.of(), 0.5).isEmpty());
     }
 }

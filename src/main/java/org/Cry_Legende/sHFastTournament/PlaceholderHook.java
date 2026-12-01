@@ -29,12 +29,12 @@ public class PlaceholderHook extends PlaceholderExpansion {
 
     @Override
     public String getAuthor() {
-        return String.join(", ", plugin.getDescription().getAuthors());
+        return String.join(", ", plugin.getPluginMeta().getAuthors());
     }
 
     @Override
     public String getVersion() {
-        return plugin.getDescription().getVersion();
+        return plugin.getPluginMeta().getVersion();
     }
 
     /** Texte avec les placeholders du joueur remplacés (PlaceholderAPI doit être activé). */
