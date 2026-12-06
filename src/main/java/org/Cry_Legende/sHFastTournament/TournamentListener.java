@@ -290,8 +290,9 @@ public class TournamentListener implements Listener {
         ActiveTournament active = running(Kind.CRAFT);
         if (active == null) return;
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        // Clic qui ne fabrique rien (objet incompatible au curseur, case de destination occupée) : l'événement part quand même
-        if (event.getAction() == InventoryAction.NOTHING) return;
+        // L'événement part aussi pour un clic qui ne fabrique rien (objet incompatible au curseur, case de destination occupée, double clic)
+        InventoryAction action = event.getAction();
+        if (!CraftCount.crafts(action)) return;
 
         Tournament tournament = active.getTournament();
         if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
@@ -302,23 +303,35 @@ public class TournamentListener implements Listener {
         if (!tournament.acceptsObjective(itemType)) return;
         if (tournament.isBlacklisted(itemType)) return;
 
-        int amount = event.isShiftClick() ? shiftCraftAmount(event, player, result) : result.getAmount();
+        int amount;
+        if (event.isShiftClick()) {
+            amount = CraftCount.shiftAmount(matrixAmounts(event), result.getAmount(), capacity(player, result));
+        } else if (action == InventoryAction.DROP_ALL_SLOT) {
+            // Ctrl+Q : le jeu fabrique et jette tout ce que la grille permet
+            amount = CraftCount.dropAllAmount(matrixAmounts(event), result.getAmount());
+        } else {
+            amount = result.getAmount();
+        }
         if (amount > 0) {
             active.addScore(player, amount);
         }
     }
 
-    /**
-     * Clic majuscule sur le résultat : le jeu fabrique tant qu'il reste de quoi (la plus petite pile de la grille) et de la place
-     * dans l'inventaire du joueur. Un inventaire plein ne fabrique, donc ne compte, rien.
-     */
-    private static int shiftCraftAmount(CraftItemEvent event, Player player, ItemStack result) {
+    private static int[] matrixAmounts(CraftItemEvent event) {
         ItemStack[] matrix = event.getInventory().getMatrix();
         int[] amounts = new int[matrix.length];
         for (int i = 0; i < matrix.length; i++) {
             ItemStack slot = matrix[i];
             amounts[i] = slot == null || slot.getType() == Material.AIR ? 0 : slot.getAmount();
         }
+        return amounts;
+    }
+
+    /**
+     * Objets du résultat que l'inventaire du joueur peut encore recevoir (un clic majuscule y range la fabrication ; un
+     * inventaire plein ne fabrique, donc ne compte, rien).
+     */
+    private static int capacity(Player player, ItemStack result) {
         int capacity = 0;
         int maxStack = result.getMaxStackSize();
         for (ItemStack slot : player.getInventory().getStorageContents()) {
@@ -328,6 +341,6 @@ public class TournamentListener implements Listener {
                 capacity += Math.max(0, maxStack - slot.getAmount());
             }
         }
-        return CraftCount.shiftAmount(amounts, result.getAmount(), capacity);
+        return capacity;
     }
 }
