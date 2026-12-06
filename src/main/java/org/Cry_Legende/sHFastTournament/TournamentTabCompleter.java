@@ -45,7 +45,7 @@ public class TournamentTabCompleter implements TabCompleter {
         else if (args.length == 2 && args[0].equalsIgnoreCase("custom") && sender.hasPermission(TournamentCommand.PERMISSION_PREFIX + "custom")) {
             String partial = args[1].toLowerCase();
             ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-            if (active != null && "CUSTOM".equalsIgnoreCase(active.getTournament().getType())) {
+            if (active != null && active.kind() == Kind.CUSTOM) {
                 String id = active.getTournament().getId();
                 if (id.toLowerCase().startsWith(partial)) {
                     completions.add(id);

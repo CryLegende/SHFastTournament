@@ -3,6 +3,7 @@ package org.Cry_Legende.sHFastTournament;
 import org.Cry_Legende.sHFastTournament.network.NetBus;
 import org.Cry_Legende.sHFastTournament.network.ShNetworkBus;
 import org.Cry_Legende.sHFastTournament.network.TournamentDatabase;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -22,7 +23,9 @@ public class SHFastTournament extends JavaPlugin {
     private static final String[] CONTENUS = {"tournaments", "settings.rewards", "settings.log.rewards"};
 
     private static SHFastTournament instance;
-    private FileConfiguration config;
+    // Remplacés par reload() pendant que les écouteurs des threads des régions lisent
+    private volatile FileConfiguration config;
+    private volatile JumpSettings jumpSettings = JumpSettings.DEFAULT;
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
     private RecordBook recordBook;
@@ -37,7 +40,7 @@ public class SHFastTournament extends JavaPlugin {
         Messages.load(this);
 
         // --- initialisation winsManager
-        winsManager = new WinsManager(this);
+        winsManager = new WinsManager(new File(getDataFolder(), "wins.yml"), getLogger(), this::runAsync);
         recordBook = new RecordBook(new File(getDataFolder(), "records.yml"), getLogger());
 
         // --- registration PlaceholderAPI
@@ -53,14 +56,15 @@ public class SHFastTournament extends JavaPlugin {
             tournamentManager.startAutoScheduler();
         }
 
-        if (getCommand("tournament") != null) {
-            getCommand("tournament").setExecutor(new TournamentCommand());
-            getCommand("tournament").setTabCompleter(new TournamentTabCompleter()); // Ajout du TabCompleter
+        PluginCommand command = getCommand("shfasttournament");
+        if (command != null) {
+            command.setExecutor(new TournamentCommand());
+            command.setTabCompleter(new TournamentTabCompleter());
         } else {
-            getLogger().warning("La commande 'tournament' n'est pas définie dans plugin.yml");
+            getLogger().warning("La commande 'shfasttournament' n'est pas définie dans plugin.yml");
         }
 
-        getServer().getPluginManager().registerEvents(new TournamentListener(), this);
+        getServer().getPluginManager().registerEvents(new TournamentListener(this), this);
 
     }
 
@@ -71,6 +75,9 @@ public class SHFastTournament extends JavaPlugin {
         }
         if (recordBook != null) {
             recordBook.save();
+        }
+        if (winsManager != null) {
+            winsManager.save();
         }
         if (network != null) {
             network.disable();
@@ -98,7 +105,7 @@ public class SHFastTournament extends JavaPlugin {
         } catch (IOException | InvalidConfigurationException e) {
             return "messages.yml : " + Messages.describe(e).replaceFirst("^messages\\.yml : ", "");
         }
-        config = loadedConfig;
+        applyConfig(loadedConfig);
         Messages.apply(loadedMessages);
         tournamentManager.loadTournaments();
         return null;
@@ -157,7 +164,7 @@ public class SHFastTournament extends JavaPlugin {
     @Override
     public void reloadConfig() {
         try {
-            config = FichierConfig.charger(this, "config.yml", CONTENUS);
+            applyConfig(FichierConfig.charger(this, "config.yml", CONTENUS));
         } catch (IOException | InvalidConfigurationException e) {
             getLogger().severe("config.yml illisible, valeurs du jar utilisées : " + Messages.describe(e));
             YamlConfiguration empty = new YamlConfiguration();
@@ -168,7 +175,26 @@ public class SHFastTournament extends JavaPlugin {
             } catch (IOException ex) {
                 getLogger().warning("config.yml du jar illisible : " + ex.getMessage());
             }
-            config = empty;
+            applyConfig(empty);
+        }
+    }
+
+    private void applyConfig(FileConfiguration loaded) {
+        config = loaded;
+        jumpSettings = JumpSettings.from(loaded.getConfigurationSection("settings.jump"));
+    }
+
+    /** Réglages des tournois JUMP, lus une fois par chargement de la config. */
+    JumpSettings jumpSettings() {
+        return jumpSettings;
+    }
+
+    /** Écriture de fichier hors du fil principal ; sur place si le plugin n'est plus actif (arrêt). */
+    private void runAsync(Runnable task) {
+        if (isEnabled()) {
+            getServer().getScheduler().runTaskAsynchronously(this, task);
+        } else {
+            task.run();
         }
     }
 

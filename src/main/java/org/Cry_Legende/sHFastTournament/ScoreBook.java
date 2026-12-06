@@ -24,7 +24,7 @@ interface ScoreBook {
     /** Copie des points de tous les participants. */
     Map<UUID, Double> snapshot();
 
-    /** Pseudo connu d'un participant, ou null (les points locaux ne gardent pas les pseudos). */
+    /** Pseudo d'un participant tel qu'il était à son premier point, ou null s'il n'est pas connu. */
     default String nameOf(UUID uuid) {
         return null;
     }

@@ -11,7 +11,8 @@ import java.util.List;
 /** Lecture de messages.yml. */
 public final class Messages {
 
-    private static FileConfiguration messages = new YamlConfiguration();
+    // Remplacé par /shfasttournament reload pendant que les écouteurs des autres threads lisent
+    private static volatile FileConfiguration messages = new YamlConfiguration();
 
     private Messages() {
     }

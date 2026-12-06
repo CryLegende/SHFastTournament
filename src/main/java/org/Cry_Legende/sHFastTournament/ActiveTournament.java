@@ -1,14 +1,11 @@
 package org.Cry_Legende.sHFastTournament;
 
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import org.Cry_Legende.sHFastTournament.network.TournamentDatabase;
 import org.Cry_Legende.sHFastTournament.network.TournamentDatabase.Result;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.boss.BossBar;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
@@ -33,11 +30,14 @@ public class ActiveTournament extends BukkitRunnable {
     private final ScoreBook scores;
     // Nul pour un tournoi local à ce serveur
     private final NetworkRun network;
-    // BossBar personnalisée pour chaque joueur
-    private final Map<UUID, BossBar> playerBossBars = new HashMap<>();
+    // BossBar personnalisée pour chaque joueur, avec l'objet Player auquel elle est montrée (une reconnexion en crée un autre)
+    private final Map<UUID, Bar> playerBossBars = new ConcurrentHashMap<>();
+    private final Kind kind;
     private final long startTime;
     private final long endTime;
-    private int lastRemainingSeconds = -1;
+    // Textes de la boss bar et de l'action bar, découpés une fois et redécoupés si messages.yml change
+    private volatile Cached barCache;
+    private volatile Cached actionCache;
     // Classement calculé une fois par changement de scores (et non une fois par joueur et par seconde)
     private volatile Map<UUID, Integer> rankCache = new HashMap<>();
     private volatile boolean ranksDirty = false;
@@ -53,6 +53,13 @@ public class ActiveTournament extends BukkitRunnable {
     private boolean placeholderWarned = false;
     // Les commandes de fin ne partent qu'une fois, quelle que soit la façon dont le tournoi se ferme
     private final AtomicBoolean endCommandsRun = new AtomicBoolean();
+
+    private record Bar(Player viewer, BossBar bar) {
+    }
+
+    /** Un texte de messages.yml et son découpage. */
+    private record Cached(String text, BarTemplate template) {
+    }
 
     /** Position d'un bloc, indépendante de l'objet Block (qui ne doit pas être conservé). */
     record BlockKey(UUID world, int x, int y, int z) {
@@ -72,6 +79,7 @@ public class ActiveTournament extends BukkitRunnable {
      */
     ActiveTournament(Tournament tournament, ScoreBook scores, NetworkRun network, long startTime, long durationMillis, boolean announce) {
         this.tournament = tournament;
+        this.kind = tournament.kind();
         this.scores = scores;
         this.network = network;
         this.startTime = startTime;
@@ -150,7 +158,7 @@ public class ActiveTournament extends BukkitRunnable {
             String msg = line.replace("%event-name%", tournament.getDisplayName())
                 .replace("%duration%", Messages.get("duration", "%minutes% min").replace("%minutes%", String.valueOf(tournament.getTime())))
                 .replace("%description%", tournament.getDescription());
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', msg));
+            Texte.broadcast(msg);
         }
     }
 
@@ -206,6 +214,10 @@ public class ActiveTournament extends BukkitRunnable {
         return tournament;
     }
 
+    Kind kind() {
+        return kind;
+    }
+
     public int getRemainingSeconds() {
         long currentTime = System.currentTimeMillis();
         int remaining = (int) ((endTime - currentTime) / 1000);
@@ -224,11 +236,6 @@ public class ActiveTournament extends BukkitRunnable {
 
     public Map<UUID, Double> getScoresSnapshot() {
         return scores.snapshot();
-    }
-
-    /** Pseudo d'un participant d'un autre serveur, ou null (tournoi local, ou pseudo inconnu). */
-    String knownName(UUID uuid) {
-        return scores.nameOf(uuid);
     }
 
     public void addScore(Player player, double amount) {
@@ -278,27 +285,58 @@ public class ActiveTournament extends BukkitRunnable {
         return scoredPlacements.add(BlockKey.of(block));
     }
 
-    /**
-     * Méthode pour générer le message de la BossBar pour un joueur donné.
-     */
-    private String getBossBarMessage(Player player) {
-        String template = Messages.get("boss-bar", "&5&lMini tournoi: &e%event-name% &7- %points% %points-name% - (&f%time%&7)");
-        int remainingSeconds = getRemainingSeconds();
-        int scoreDisplay = (int) Math.round(scores.get(player.getUniqueId()));
-        int participants = getParticipantCount();
-        String rank = Messages.get("no-rank", "-");
-        int computedRank = getPlayerRank(player.getUniqueId());
-        if (computedRank > 0) {
-            rank = String.valueOf(computedRank);
+    /** Texte d'un modèle de messages.yml, redécoupé seulement quand le texte du fichier a changé (rechargement). */
+    private BarTemplate barTemplate() {
+        String text = Messages.get("boss-bar", "&5&lMini tournoi: &e%event-name% &7- %points% %points-name% - (&f%time%&7)");
+        Cached cached = barCache;
+        if (cached == null || !text.equals(cached.text())) {
+            barCache = cached = new Cached(text, BarTemplate.parse(text));
         }
-        return ChatColor.translateAlternateColorCodes('&',
-            template.replace("%event-name%", tournament.getDisplayName())
-                .replace("%time%", formatTime(remainingSeconds))
-                .replace("%points%", String.valueOf(scoreDisplay))
-                .replace("%points-name%", tournament.getPointsName())
-                .replace("%rank%", rank)
-                .replace("%participants%", String.valueOf(participants))
-        );
+        return cached.template();
+    }
+
+    private Cached actionTemplate() {
+        String text = Messages.get("actionbar", "&5&lMini tournoi: &e%points% &7%points-name% (&e%time% sec restantes&7)");
+        Cached cached = actionCache;
+        if (cached == null || !text.equals(cached.text())) {
+            actionCache = cached = new Cached(text, BarTemplate.parse(text));
+        }
+        return cached;
+    }
+
+    /** Valeurs communes à tous les joueurs pour cette seconde ; le rang et les points se remplissent joueur par joueur. */
+    private String[] barValues(BarTemplate template, int remainingSeconds, boolean actionBar) {
+        String[] values = new String[BarTemplate.Slot.values().length];
+        values[BarTemplate.Slot.EVENT_NAME.ordinal()] = tournament.getDisplayName();
+        values[BarTemplate.Slot.TIME.ordinal()] = actionBar ? String.valueOf(remainingSeconds) : formatTime(remainingSeconds);
+        values[BarTemplate.Slot.POINTS_NAME.ordinal()] = tournament.getPointsName();
+        if (template.uses(BarTemplate.Slot.PARTICIPANTS)) {
+            values[BarTemplate.Slot.PARTICIPANTS.ordinal()] = String.valueOf(getParticipantCount());
+        }
+        return values;
+    }
+
+    /** Texte de la boss bar d'un joueur (codes « & » non traduits). */
+    private String bossBarText(BarTemplate template, String[] values, Player player) {
+        values[BarTemplate.Slot.POINTS.ordinal()] = String.valueOf((int) Math.round(scores.get(player.getUniqueId())));
+        if (template.uses(BarTemplate.Slot.RANK)) {
+            int rank = getPlayerRank(player.getUniqueId());
+            values[BarTemplate.Slot.RANK.ordinal()] = rank > 0 ? String.valueOf(rank) : Messages.get("no-rank", "-");
+        }
+        return template.render(values);
+    }
+
+    /** Tous les joueurs classés, du premier au dernier : points décroissants, à égalité l'ordre alphabétique des pseudos. */
+    List<Entry<UUID, Double>> sortedRanking() {
+        List<Entry<UUID, Double>> ranking = new ArrayList<>(scores.snapshot().entrySet());
+        ranking.sort(Ranking.order(this::nameOf));
+        return ranking;
+    }
+
+    /** Premier du classement, ou null si personne n'a marqué. */
+    Entry<UUID, Double> leader() {
+        List<Entry<UUID, Double>> ranking = sortedRanking();
+        return ranking.isEmpty() ? null : ranking.get(0);
     }
 
     private int getPlayerRank(UUID playerId) {
@@ -309,14 +347,7 @@ public class ActiveTournament extends BukkitRunnable {
         if (ranksDirty) {
             // Remis à faux avant le calcul : un point marqué pendant le tri relance un calcul au prochain appel
             ranksDirty = false;
-            List<Entry<UUID, Double>> ranking = new ArrayList<>(scores.snapshot().entrySet());
-            ranking.sort((a, b) -> {
-                int cmp = Double.compare(b.getValue(), a.getValue());
-                if (cmp == 0) {
-                    return a.getKey().toString().compareTo(b.getKey().toString());
-                }
-                return cmp;
-            });
+            List<Entry<UUID, Double>> ranking = sortedRanking();
             Map<UUID, Integer> ranks = new HashMap<>();
             for (int i = 0; i < ranking.size(); i++) {
                 ranks.put(ranking.get(i).getKey(), i + 1);
@@ -326,18 +357,14 @@ public class ActiveTournament extends BukkitRunnable {
         return rankCache.getOrDefault(playerId, -1);
     }
 
-    private String formatTime(int seconds) {
+    static String formatTime(int seconds) {
         int min = seconds / 60;
         int sec = seconds % 60;
-        return String.format("%02d:%02d", min, sec);
-    }
-
-    private BarColor parseBarColor(String colorStr) {
-        try {
-            return BarColor.valueOf(colorStr.toUpperCase());
-        } catch (Exception e) {
-            return BarColor.WHITE;
-        }
+        StringBuilder out = new StringBuilder(8);
+        if (min < 10) out.append('0');
+        out.append(min).append(':');
+        if (sec < 10) out.append('0');
+        return out.append(sec).toString();
     }
 
     private double getProgress() {
@@ -346,39 +373,39 @@ public class ActiveTournament extends BukkitRunnable {
     }
 
     /**
-     * Vérifie que la BossBar est bien attachée à cette instance de joueur.
-     * Après une reconnexion, l'ancienne BossBar pointe sur l'instance déconnectée :
-     * la comparaison doit donc se faire par référence et non par UUID.
-     */
-    private boolean isAttached(BossBar bossBar, Player player) {
-        for (Player viewer : bossBar.getPlayers()) {
-            if (viewer == player) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Crée une BossBar neuve pour le joueur et jette l'éventuelle ancienne.
      * Appelé à la connexion pour que la BossBar réapparaisse après une reconnexion.
      */
     public void attachBossBar(Player player) {
         detachBossBar(player);
-        BossBar bossBar = Bukkit.createBossBar(getBossBarMessage(player), parseBarColor(tournament.getBossBar()), BarStyle.SOLID);
-        bossBar.setProgress(getProgress());
-        bossBar.addPlayer(player);
-        playerBossBars.put(player.getUniqueId(), bossBar);
+        BarTemplate template = barTemplate();
+        String text = bossBarText(template, barValues(template, getRemainingSeconds(), false), player);
+        BossBar bossBar = BossBar.bossBar(Texte.component(text), (float) getProgress(), tournament.barColor(), BossBar.Overlay.PROGRESS);
+        player.showBossBar(bossBar);
+        playerBossBars.put(player.getUniqueId(), new Bar(player, bossBar));
     }
 
     /**
      * Retire la BossBar du joueur (déconnexion) pour ne pas garder une barre orpheline.
      */
     public void detachBossBar(Player player) {
-        BossBar previous = playerBossBars.remove(player.getUniqueId());
+        Bar previous = playerBossBars.remove(player.getUniqueId());
         if (previous != null) {
-            previous.removeAll();
+            hide(previous);
         }
+    }
+
+    private void hide(Bar entry) {
+        if (entry.viewer().isOnline()) {
+            entry.viewer().hideBossBar(entry.bar());
+        }
+    }
+
+    private void hideAllBossBars() {
+        for (Bar entry : playerBossBars.values()) {
+            hide(entry);
+        }
+        playerBossBars.clear();
     }
 
     /**
@@ -399,7 +426,7 @@ public class ActiveTournament extends BukkitRunnable {
                 .replace("%time-left%", formatTime(getRemainingSeconds()))
                 .replace("%time-elapsed%", formatTime(getElapsedSeconds()))
                 .replace("%time-total%", formatTime(tournament.getTime() * 60));
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', msg));
+            Texte.send(player, msg);
         }
     }
 
@@ -419,50 +446,43 @@ public class ActiveTournament extends BukkitRunnable {
             } catch (RuntimeException e) {
                 SHFastTournament.getInstance().getLogger().log(java.util.logging.Level.SEVERE, "Erreur à la fin du tournoi " + tournament.getId(), e);
             } finally {
-                for (BossBar bossBar : playerBossBars.values()) {
-                    bossBar.removeAll();
-                }
-                playerBossBars.clear();
+                hideAllBossBars();
                 SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
                 runEndCommands();
             }
             return;
         }
-        if (remainingSeconds != lastRemainingSeconds) {
-            lastRemainingSeconds = remainingSeconds;
-        }
-        double progress = getProgress();
+        float progress = (float) getProgress();
+        BarTemplate bossTemplate = barTemplate();
+        String[] bossValues = barValues(bossTemplate, remainingSeconds, false);
+        Cached action = actionTemplate();
+        BarTemplate actionTpl = action.template();
+        // Action bar : vide dans messages.yml = désactivée
+        boolean actionBar = !action.text().trim().isEmpty();
+        String[] actionValues = actionBar ? barValues(actionTpl, remainingSeconds, true) : null;
+        // Les joueurs qui n'ont pas marqué ont tous le même texte : il n'est converti en composant qu'une fois par seconde
+        Map<String, Component> components = new HashMap<>();
 
-        // Mise à jour de la BossBar pour chaque joueur
         for (Player player : Bukkit.getOnlinePlayers()) {
-            BossBar bossBar = playerBossBars.get(player.getUniqueId());
-            // Une barre existante mais non attachée signifie que le joueur s'est reconnecté
-            if (bossBar == null || !isAttached(bossBar, player)) {
+            Bar entry = playerBossBars.get(player.getUniqueId());
+            // Une barre existante mais montrée à un autre objet joueur signifie que le joueur s'est reconnecté
+            if (entry == null || entry.viewer() != player) {
                 attachBossBar(player);
-                bossBar = playerBossBars.get(player.getUniqueId());
+                entry = playerBossBars.get(player.getUniqueId());
             }
-            bossBar.setTitle(getBossBarMessage(player));
-            bossBar.setProgress(progress);
-        }
+            String text = bossBarText(bossTemplate, bossValues, player);
+            entry.bar().name(components.computeIfAbsent(text, Texte::component));
+            entry.bar().progress(progress);
 
-        // Envoi de l'actionbar
-        String actionBarTemplate = Messages.get("actionbar", "&5&lMini tournoi: &e%points% &7%points-name% (&e%time% sec restantes&7)");
-
-        // Vérifier si le message d'ActionBar est vide
-        if (actionBarTemplate == null || actionBarTemplate.trim().isEmpty()) {
-            return;
-        }
-
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (scores.has(player.getUniqueId())) {
-                int scoreDisplay = (int) Math.round(scores.get(player.getUniqueId()));
-                String message = actionBarTemplate
-                    .replace("%points%", String.valueOf(scoreDisplay))
-                    .replace("%points-name%", tournament.getPointsName())
-                    .replace("%time%", String.valueOf(remainingSeconds));
-
+            if (actionBar && scores.has(player.getUniqueId())) {
+                actionValues[BarTemplate.Slot.POINTS.ordinal()] = String.valueOf((int) Math.round(scores.get(player.getUniqueId())));
+                if (actionTpl.uses(BarTemplate.Slot.RANK)) {
+                    int rank = getPlayerRank(player.getUniqueId());
+                    actionValues[BarTemplate.Slot.RANK.ordinal()] = rank > 0 ? String.valueOf(rank) : Messages.get("no-rank", "-");
+                }
+                String message = actionTpl.render(actionValues);
                 if (!message.trim().isEmpty()) {
-                    player.sendActionBar(ChatColor.translateAlternateColorCodes('&', message));
+                    player.sendActionBar(components.computeIfAbsent(message, Texte::component));
                 }
             }
         }
@@ -470,21 +490,9 @@ public class ActiveTournament extends BukkitRunnable {
 
     private void finishTournament() {
         // Supprimer toutes les bossbars individuelles
-        for (BossBar bossBar : playerBossBars.values()) {
-            bossBar.removeAll();
-        }
-        playerBossBars.clear();
+        hideAllBossBars();
 
-        List<Entry<UUID, Double>> ranking = new ArrayList<>(scores.snapshot().entrySet());
-        ranking.sort((a, b) -> {
-            int cmp = Double.compare(b.getValue(), a.getValue());
-            if (cmp == 0) {
-                String nameA = getPlayerName(a.getKey());
-                String nameB = getPlayerName(b.getKey());
-                return nameA.compareToIgnoreCase(nameB);
-            }
-            return cmp;
-        });
+        List<Entry<UUID, Double>> ranking = sortedRanking();
         // Même seuil de participation que processRewards
         double threshold = ranking.size() >= 3 ? ranking.get(2).getValue() * SHFastTournament.participationThreshold() : 0;
         Map<UUID, String> tiers = new HashMap<>();
@@ -493,8 +501,7 @@ public class ActiveTournament extends BukkitRunnable {
         }
         playEndSounds(tiers);
         if (ranking.isEmpty()) {
-            String noWinner = Messages.get("no-winner", "Personne n'a participé à ce tournoi");
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', noWinner));
+            Texte.broadcast(Messages.get("no-winner", "Personne n'a participé à ce tournoi"));
             SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
             return;
         }
@@ -510,7 +517,7 @@ public class ActiveTournament extends BukkitRunnable {
             int scoreDisplay = (int) Math.round(entry.getValue());
             String resultLine = Messages.get("results", "&7(&e#%place%&7) &e%player% &7- %points% %points-name%");
             resultLine = resultLine.replace("%place%", String.valueOf(rank))
-                .replace("%player%", getPlayerName(entry.getKey()))
+                .replace("%player%", nameOf(entry.getKey()))
                 .replace("%points%", String.valueOf(scoreDisplay))
                 .replace("%points-name%", tournament.getPointsName());
             resultsBuilder.append(resultLine).append("\n");
@@ -520,14 +527,14 @@ public class ActiveTournament extends BukkitRunnable {
         for (String line : endMessages) {
             String msg = line.replace("%event-name%", tournament.getDisplayName())
                 .replace("%results%", resultsStr);
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', msg));
+            Texte.broadcast(msg);
         }
         processRewards(ranking);
         sendPersonalLines(ranking, threshold, saveRecords(ranking));
         String noParticipation = Messages.get("no-participation", "Vous n'avez pas participé à ce mini tournoi");
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!scores.has(player.getUniqueId())) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', noParticipation));
+                Texte.send(player, noParticipation);
             }
         }
         SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
@@ -558,7 +565,7 @@ public class ActiveTournament extends BukkitRunnable {
     private void sendPersonalLines(List<Entry<UUID, Double>> ranking, double participationThreshold, Map<UUID, RecordBook.Outcome> outcomes) {
         EndLines.RecordTexts texts = new EndLines.RecordTexts(Messages.get("record-new"), Messages.get("record-first"), Messages.get("record-current"));
         String placeTemplate = Messages.get("personal-place");
-        String eventName = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', tournament.getDisplayName()));
+        String eventName = Texte.plain(tournament.getDisplayName());
         for (int i = 0; i < ranking.size(); i++) {
             Entry<UUID, Double> entry = ranking.get(i);
             Player player = Bukkit.getPlayer(entry.getKey());
@@ -568,14 +575,13 @@ public class ActiveTournament extends BukkitRunnable {
             int rank = i + 1;
             long points = Math.round(entry.getValue());
             if (rank > 3 && entry.getValue() >= participationThreshold && !placeTemplate.isBlank()) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    EndLines.place(placeTemplate, rank, points, tournament.getPointsName())));
+                Texte.send(player, EndLines.place(placeTemplate, rank, points, tournament.getPointsName()));
             }
             RecordBook.Outcome outcome = outcomes.get(entry.getKey());
             if (outcome != null) {
                 String line = EndLines.record(outcome, points, tournament.getPointsName(), eventName, texts);
                 if (!line.isEmpty()) {
-                    player.sendMessage(ChatColor.translateAlternateColorCodes('&', line));
+                    Texte.send(player, line);
                 }
             }
         }
@@ -587,10 +593,7 @@ public class ActiveTournament extends BukkitRunnable {
      */
     void showEnd(List<Result> ranking) {
         // Supprimer toutes les bossbars individuelles
-        for (BossBar bossBar : playerBossBars.values()) {
-            bossBar.removeAll();
-        }
-        playerBossBars.clear();
+        hideAllBossBars();
 
         Map<UUID, String> tiers = new HashMap<>();
         for (Result entry : ranking) {
@@ -598,8 +601,7 @@ public class ActiveTournament extends BukkitRunnable {
         }
         playEndSounds(tiers);
         if (ranking.isEmpty()) {
-            String noWinner = Messages.get("no-winner", "Personne n'a participé à ce tournoi");
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', noWinner));
+            Texte.broadcast(Messages.get("no-winner", "Personne n'a participé à ce tournoi"));
             return;
         }
         StringBuilder resultsBuilder = new StringBuilder();
@@ -617,7 +619,7 @@ public class ActiveTournament extends BukkitRunnable {
         for (String line : Messages.getList("tournament-end")) {
             String msg = line.replace("%event-name%", tournament.getDisplayName())
                 .replace("%results%", resultsStr);
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', msg));
+            Texte.broadcast(msg);
         }
         // Message personnel pour les joueurs hors top3 qui reçoivent une récompense
         Set<UUID> participants = new HashSet<>();
@@ -632,14 +634,13 @@ public class ActiveTournament extends BukkitRunnable {
             }
             String placeTemplate = Messages.get("personal-place");
             if (!placeTemplate.isBlank()) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&',
-                    EndLines.place(placeTemplate, entry.place(), Math.round(entry.score()), tournament.getPointsName())));
+                Texte.send(player, EndLines.place(placeTemplate, entry.place(), Math.round(entry.score()), tournament.getPointsName()));
             }
         }
         String noParticipation = Messages.get("no-participation", "Vous n'avez pas participé à ce mini tournoi");
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!participants.contains(player.getUniqueId())) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', noParticipation));
+                Texte.send(player, noParticipation);
             }
         }
     }
@@ -655,7 +656,7 @@ public class ActiveTournament extends BukkitRunnable {
         for (int i = 0; i < ranking.size(); i++) {
             Entry<UUID, Double> entry = ranking.get(i);
             int rank = i + 1;
-            String playerName = getPlayerName(entry.getKey());
+            String playerName = nameOf(entry.getKey());
             List<String> commands = null;
 
             if (rank == 1) {
@@ -715,7 +716,7 @@ public class ActiveTournament extends BukkitRunnable {
         String format = config.getString("settings.log.format",
             "%player% -> reçoit la récompense du tournoi %tournament% (place %place% : %reward%)");
         String reward = config.getString("settings.log.rewards." + tier, tier);
-        String tournamentName = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', tournament.getDisplayName()));
+        String tournamentName = Texte.plain(tournament.getDisplayName());
         ActionLog.write(SHFastTournament.getInstance(), file, format
             .replace("%player%", playerName)
             .replace("%tournament%", tournamentName)
@@ -723,23 +724,24 @@ public class ActiveTournament extends BukkitRunnable {
             .replace("%reward%", reward));
     }
 
-    private String getPlayerName(UUID playerId) {
+    /** Pseudo d'un participant : celui noté à son premier point, sinon celui de son profil, sinon son uuid. */
+    String nameOf(UUID playerId) {
+        String known = scores.nameOf(playerId);
+        if (known != null) {
+            return known;
+        }
         Player online = Bukkit.getPlayer(playerId);
         if (online != null) {
             return online.getName();
         }
-        OfflinePlayer offline = Bukkit.getOfflinePlayer(playerId);
-        String name = offline.getName();
+        String name = Bukkit.getOfflinePlayer(playerId).getName();
         return (name != null && !name.isEmpty()) ? name : playerId.toString();
     }
 
     public void stopTournament() {
         closed = true;
         cancel();
-        for (BossBar bossBar : playerBossBars.values()) {
-            bossBar.removeAll();
-        }
-        playerBossBars.clear();
+        hideAllBossBars();
         runEndCommands();
     }
 }

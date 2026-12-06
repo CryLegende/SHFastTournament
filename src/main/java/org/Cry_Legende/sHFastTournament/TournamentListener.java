@@ -2,18 +2,14 @@ package org.Cry_Legende.sHFastTournament;
 
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Item;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -27,33 +23,49 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.FurnaceExtractEvent;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.inventory.*;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+/**
+ * Compte les points du tournoi en cours. Les événements arrivent depuis le thread de chaque région : rien ici ne garde d'état
+ * hors de l'{@link ActiveTournament}, dont les collections sont concurrentes. Chaque écouteur sort dès que le tournoi en cours
+ * n'est pas d'un type qui l'intéresse (une comparaison d'énumération).
+ */
 public class TournamentListener implements Listener {
+
+    private final SHFastTournament plugin;
+    private final TournamentManager manager;
+
+    TournamentListener(SHFastTournament plugin) {
+        this.plugin = plugin;
+        this.manager = plugin.getTournamentManager();
+    }
+
+    /** Le tournoi en cours s'il est de ce type, sinon null. */
+    private ActiveTournament running(Kind kind) {
+        ActiveTournament active = manager.getActiveTournament();
+        return active != null && active.kind() == kind ? active : null;
+    }
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = manager.getActiveTournament();
         if (active == null) return;
         Player player = event.getPlayer();
 
         // La BossBar de la session précédente est orpheline après une reconnexion : on en crée une neuve
         active.attachBossBar(player);
 
-        int delaySeconds = Math.max(0, SHFastTournament.getInstance().getConfig().getInt("settings.join-message-delay", 3));
-        Bukkit.getScheduler().runTaskLater(SHFastTournament.getInstance(), () -> {
+        int delaySeconds = Math.max(0, plugin.getConfig().getInt("settings.join-message-delay", 3));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
-            ActiveTournament current = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+            ActiveTournament current = manager.getActiveTournament();
             // Le tournoi peut s'être terminé pendant le délai
             if (current != active) return;
             current.sendJoinAnnouncement(player);
@@ -62,101 +74,85 @@ public class TournamentListener implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = manager.getActiveTournament();
         if (active == null) return;
         active.detachBossBar(event.getPlayer());
         active.jumpFilter().forget(event.getPlayer().getUniqueId());
     }
 
+    /** Casse de blocs (BLOCK_BREAK) et récolte de cultures mûres (CROPS_BREAK) : un seul écouteur pour l'événement le plus fréquent. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (event.isCancelled()) return; // Vérifie si l'event est annulé
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = manager.getActiveTournament();
         if (active == null) return;
+        Kind kind = active.kind();
+        if (kind != Kind.BLOCK_BREAK && kind != Kind.CROPS_BREAK) return;
         Tournament tournament = active.getTournament();
-        if (!"BLOCK_BREAK".equalsIgnoreCase(tournament.getType())) return;
-        if (tournament.getWorldsBlacklist().contains(event.getPlayer().getWorld().getName())) return;
-        // Bloc posé pendant le tournoi (bûche, pierre, minerai récupéré au Toucher de soie...) : ne compte pas
-        if (active.consumePlaced(event.getBlock())) return;
-        String blockType = event.getBlock().getType().name().toUpperCase();
+        Player player = event.getPlayer();
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
+        Block block = event.getBlock();
+
+        if (kind == Kind.BLOCK_BREAK) {
+            // Bloc posé pendant le tournoi (bûche, pierre, minerai récupéré au Toucher de soie...) : ne compte pas
+            if (active.consumePlaced(block)) return;
+        }
+        String blockType = block.getType().name();
         if (!tournament.acceptsObjective(blockType)) return;
         if (tournament.isBlacklisted(blockType)) return;
-        active.addScore(event.getPlayer(), 1);
+        if (kind == Kind.CROPS_BREAK) {
+            // Seule une culture pleinement mûre compte
+            BlockData data = block.getBlockData();
+            if (!(data instanceof Ageable ageable) || ageable.getAge() != ageable.getMaximumAge()) return;
+        }
+        active.addScore(player, 1);
     }
 
-    /** Pendant un tournoi BLOCK_BREAK, retient chaque bloc posé : le recasser ne rapportera rien. */
+    /** Pose de blocs : compte en BLOCK_PLACE, et pendant un tournoi BLOCK_BREAK retient chaque bloc posé (le recasser ne rapportera rien). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlaceDuringBreakTournament(BlockPlaceEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+    public void onBlockPlace(BlockPlaceEvent event) {
+        ActiveTournament active = manager.getActiveTournament();
         if (active == null) return;
-        if (!"BLOCK_BREAK".equalsIgnoreCase(active.getTournament().getType())) return;
-        active.markPlaced(event.getBlockPlaced());
+        Kind kind = active.kind();
+        if (kind == Kind.BLOCK_BREAK) {
+            active.markPlaced(event.getBlockPlaced());
+            return;
+        }
+        if (kind != Kind.BLOCK_PLACE) return;
+        Tournament tournament = active.getTournament();
+        Player player = event.getPlayer();
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
+        Block block = event.getBlock();
+        String blockType = block.getType().name();
+        if (!tournament.acceptsObjective(blockType)) return;
+        if (tournament.isBlacklisted(blockType)) return;
+        // Poser, casser et reposer au même endroit ne compte qu'une fois
+        if (!active.firstPlacementAt(block)) return;
+        active.addScore(player, 1);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-        if (active == null || !"BLOCK_BREAK".equalsIgnoreCase(active.getTournament().getType())) return;
+        ActiveTournament active = running(Kind.BLOCK_BREAK);
+        if (active == null) return;
         active.movePlaced(event.getBlocks(), event.getDirection());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-        if (active == null || !"BLOCK_BREAK".equalsIgnoreCase(active.getTournament().getType())) return;
+        ActiveTournament active = running(Kind.BLOCK_BREAK);
+        if (active == null) return;
         active.movePlaced(event.getBlocks(), event.getDirection());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onCropsBreak(BlockBreakEvent event) {
-        if (event.isCancelled()) return;
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-        if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"CROPS_BREAK".equalsIgnoreCase(tournament.getType())) return;
-        if (tournament.getWorldsBlacklist().contains(event.getPlayer().getWorld().getName())) return;
-
-        Block block = event.getBlock();
-        BlockData data = block.getBlockData();
-        // Vérifie que le bloc possède un âge (par exemple pour les cultures)
-        if (!(data instanceof Ageable)) return;
-        Ageable ageable = (Ageable) data;
-        // S'assure que la culture est pleinement mûre
-        if (ageable.getAge() != ageable.getMaximumAge()) return;
-
-        String blockType = block.getType().name().toUpperCase();
-        if (!tournament.acceptsObjective(blockType)) return;
-        if (tournament.isBlacklisted(blockType)) return;
-        active.addScore(event.getPlayer(), 1);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBlockPlace(BlockPlaceEvent event) {
-        if (event.isCancelled()) return; // Vérifie si l'event est annulé
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-        if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"BLOCK_PLACE".equalsIgnoreCase(tournament.getType())) return;
-        if (tournament.getWorldsBlacklist().contains(event.getPlayer().getWorld().getName())) return;
-        String blockType = event.getBlock().getType().name().toUpperCase();
-        if (!tournament.acceptsObjective(blockType)) return;
-        if (tournament.isBlacklisted(blockType)) return;
-        // Poser, casser et reposer au même endroit ne compte qu'une fois
-        if (!active.firstPlacementAt(event.getBlock())) return;
-        active.addScore(event.getPlayer(), 1);
-    }
-
-
     @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
-        if (event.getEntity().getKiller() == null) return;
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = running(Kind.KILL_ENTITY);
         if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"KILL_ENTITY".equalsIgnoreCase(tournament.getType())) return;
         Player killer = event.getEntity().getKiller();
-        if (tournament.getWorldsBlacklist().contains(killer.getWorld().getName())) return;
-        String entityType = event.getEntity().getType().name().toUpperCase();
+        if (killer == null) return;
+        Tournament tournament = active.getTournament();
+        if (tournament.isWorldBlacklisted(killer.getWorld().getName())) return;
+        String entityType = event.getEntity().getType().name();
         if (!tournament.acceptsObjective(entityType)) return;
         if (tournament.isBlacklisted(entityType)) return;
         active.addScore(killer, 1);
@@ -164,64 +160,42 @@ public class TournamentListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerFish(PlayerFishEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = running(Kind.FISHING);
         if (active == null) return;
+        if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH) return;
+        Entity caught = event.getCaught();
+        if (caught == null) return;
         Tournament tournament = active.getTournament();
-        if (!"FISHING".equalsIgnoreCase(tournament.getType())) return;
         Player player = event.getPlayer();
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
 
-        // Debug pour l'événement de pêche
-        if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH) {
-            return;
-        }
-        if (event.getCaught() == null) {
-            return;
-        }
-        String caughtType;
-        if (event.getCaught() instanceof Item) {
-            Item caughtItem = (Item) event.getCaught();
-            caughtType = caughtItem.getItemStack().getType().name().toUpperCase();
-        } else {
-            caughtType = event.getCaught().getType().name().toUpperCase();
-        }
+        String caughtType = caught instanceof org.bukkit.entity.Item item
+            ? item.getItemStack().getType().name()
+            : caught.getType().name();
         if (!tournament.acceptsObjective(caughtType)) return;
-        if (tournament.isBlacklisted(caughtType)) {
-            return;
-        }
+        if (tournament.isBlacklisted(caughtType)) return;
         active.addScore(player, 1);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        // On vérifie si l'événement est annulé avant toute chose
-        if (event.isCancelled()) return;
-
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = running(Kind.MAKE_DAMAGE);
         if (active == null) return;
+        if (!(event.getDamager() instanceof Player player)) return;
 
         Tournament tournament = active.getTournament();
-        if (!"MAKE_DAMAGE".equalsIgnoreCase(tournament.getType())) return;
-        if (!(event.getDamager() instanceof Player)) return;
-
-        String targetType = event.getEntity().getType().name().toUpperCase();
-        if (tournament.isBlacklisted(targetType)) return;
-
-        Player player = (Player) event.getDamager();
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (tournament.isBlacklisted(event.getEntity().getType().name())) return;
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
 
         active.addScore(player, event.getDamage());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player)) return;
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        if (!(event.getEntity() instanceof Player player)) return;
+        ActiveTournament active = running(Kind.TAKE_DAMAGE);
         if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"TAKE_DAMAGE".equalsIgnoreCase(tournament.getType())) return;
-        Player player = (Player) event.getEntity();
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
         active.addScore(player, event.getFinalDamage());
     }
 
@@ -231,32 +205,25 @@ public class TournamentListener implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerJump(PlayerJumpEvent event) {
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = running(Kind.JUMP);
         if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"JUMP".equalsIgnoreCase(tournament.getType())) return;
         Player player = event.getPlayer();
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
 
-        ConfigurationSection jump = SHFastTournament.getInstance().getConfig().getConfigurationSection("settings.jump");
+        JumpSettings jump = plugin.jumpSettings();
         if (!countsAsJump(player, event.getFrom(), event.getTo(), jump)) return;
-
-        long minIntervalMillis = (jump == null ? 10 : Math.max(0, jump.getInt("min-interval-ticks", 10))) * 50L;
-        if (!active.jumpFilter().tryCount(player.getUniqueId(), System.currentTimeMillis(), minIntervalMillis)) return;
+        if (!active.jumpFilter().tryCount(player.getUniqueId(), System.currentTimeMillis(), jump.minIntervalMillis())) return;
         active.addScore(player, 1);
     }
 
-    private static boolean countsAsJump(Player player, Location from, Location to, ConfigurationSection jump) {
-        List<String> modes = jump == null || !jump.isList("gamemodes")
-                ? List.of("SURVIVAL", "ADVENTURE") : jump.getStringList("gamemodes");
-        if (modes.stream().noneMatch(mode -> mode.equalsIgnoreCase(player.getGameMode().name()))) return false;
+    private static boolean countsAsJump(Player player, Location from, Location to, JumpSettings jump) {
+        if (!jump.gameModes().contains(player.getGameMode().name())) return false;
         // Vol, planeur, monture, nage ou échelle : ce ne sont pas des sauts
         if (player.isFlying() || player.isGliding() || player.isInsideVehicle()
                 || player.isSwimming() || player.isClimbing() || player.isInWater()) return false;
 
         PotionEffect boost = player.getPotionEffect(PotionEffectType.JUMP_BOOST);
-        double maxRise = jump == null ? 0.5 : jump.getDouble("max-rise", 0.5);
-        if (!JumpFilter.riseIsJump(to.getY() - from.getY(), maxRise, boost == null ? 0 : boost.getAmplifier() + 1)) return false;
+        if (!JumpFilter.riseIsJump(to.getY() - from.getY(), jump.maxRise(), boost == null ? 0 : boost.getAmplifier() + 1)) return false;
 
         // Un client qui annonce un saut en l'air (vol sans autorisation) n'a rien sous les pieds
         return standsOnSolid(from);
@@ -276,29 +243,27 @@ public class TournamentListener implements Listener {
         return false;
     }
 
+    /** Un point par bloc franchi à pied : ni en vol, ni en planeur, ni sur une monture ou dans un véhicule. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMoveForWalk(PlayerMoveEvent event) {
         // Événement très fréquent : on sort d'abord s'il n'y a pas de tournoi de ce type
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = running(Kind.WALK);
         if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"WALK".equalsIgnoreCase(tournament.getType())) return;
-        if (event.getFrom().getBlockX() == event.getTo().getBlockX() && event.getFrom().getBlockZ() == event.getTo().getBlockZ()) return;
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
         Player player = event.getPlayer();
-        if (player.isFlying()) return;  // Ne compte pas si le joueur vole
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (player.isFlying() || player.isGliding() || player.isInsideVehicle()) return;
+        if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
         active.addScore(player, 1);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onItemPickup(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player)) return;
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        if (!(event.getEntity() instanceof Player player)) return;
+        ActiveTournament active = running(Kind.ITEM_PICKUP);
         if (active == null) return;
-        Tournament tournament = active.getTournament();
-        if (!"ITEM_PICKUP".equalsIgnoreCase(tournament.getType())) return;
-        Player player = (Player) event.getEntity();
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
         // Jeter un objet puis le ramasser ne compte pas
         if (player.getUniqueId().equals(event.getItem().getThrower())) return;
         active.addScore(player, 1);
@@ -306,17 +271,14 @@ public class TournamentListener implements Listener {
 
     @EventHandler
     public void onFurnaceExtract(FurnaceExtractEvent event) {
-        Player player = event.getPlayer();
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
+        ActiveTournament active = running(Kind.SMELT);
         if (active == null) return;
-
+        Player player = event.getPlayer();
         Tournament tournament = active.getTournament();
-        if (!"SMELT".equalsIgnoreCase(tournament.getType())) return;
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) return;
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
 
-        String itemType = event.getItemType().name().toUpperCase();
+        String itemType = event.getItemType().name();
         if (!tournament.acceptsObjective(itemType)) return;
-
         if (tournament.isBlacklisted(itemType)) return;
 
         // Ajoute le score en fonction du nombre d'items extraits
@@ -325,137 +287,47 @@ public class TournamentListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCraftItem(CraftItemEvent event) {
-        if (event.isCancelled()) {
-            return;
-        }
-        if (!(event.getWhoClicked() instanceof Player)) {
-            return;
-        }
+        ActiveTournament active = running(Kind.CRAFT);
+        if (active == null) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        // Clic qui ne fabrique rien (objet incompatible au curseur, case de destination occupée) : l'événement part quand même
+        if (event.getAction() == InventoryAction.NOTHING) return;
 
-        ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-        if (active == null) {
-            return;
-        }
         Tournament tournament = active.getTournament();
-        if (!"CRAFT".equalsIgnoreCase(tournament.getType())) {
-            return;
-        }
-
-        Player player = (Player) event.getWhoClicked();
-        if (tournament.getWorldsBlacklist().contains(player.getWorld().getName())) {
-            return;
-        }
-        if (event.getCurrentItem() == null) {
-            return;
-        }
-
-        String itemType = event.getCurrentItem().getType().name().toUpperCase();
-        if (!tournament.acceptsObjective(itemType)) return;
-        if (tournament.isBlacklisted(itemType)) {
-            return;
-        }
-
-        int amount = event.isShiftClick() ? calculateShiftCraftAmount(event) : event.getCurrentItem().getAmount();
-        active.addScore(player, amount);
-    }
-
-    private int calculateShiftCraftAmount(CraftItemEvent event) {
-        Recipe recipe = event.getRecipe();
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
         ItemStack result = event.getCurrentItem();
-        if (result == null) {
-            return 0;
+        if (result == null || result.getType() == Material.AIR) return;
+
+        String itemType = result.getType().name();
+        if (!tournament.acceptsObjective(itemType)) return;
+        if (tournament.isBlacklisted(itemType)) return;
+
+        int amount = event.isShiftClick() ? shiftCraftAmount(event, player, result) : result.getAmount();
+        if (amount > 0) {
+            active.addScore(player, amount);
         }
-
-        int perCraft = result.getAmount();
-        CraftingInventory inv = event.getInventory();
-        ItemStack[] matrix = inv.getMatrix();
-
-        // Handle non-standard recipes
-        if (!(recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe)) {
-            return perCraft;
-        }
-
-        int maxCrafts = Integer.MAX_VALUE;
-
-        if (recipe instanceof ShapelessRecipe) {
-            ShapelessRecipe shapeless = (ShapelessRecipe) recipe;
-            Map<Material, Integer> required = new HashMap<>();
-            Map<Material, Integer> available = new HashMap<>();
-
-            // Aggregate required ingredients
-            for (ItemStack ingredient : shapeless.getIngredientList()) {
-                if (ingredient != null && ingredient.getType() != Material.AIR) {
-                    required.merge(ingredient.getType(), ingredient.getAmount(), Integer::sum);
-                }
-            }
-
-            // Aggregate available ingredients
-            for (ItemStack slot : matrix) {
-                if (slot != null && slot.getType() != Material.AIR) {
-                    available.merge(slot.getType(), slot.getAmount(), Integer::sum);
-                }
-            }
-
-            // Calculate max crafts
-            for (Map.Entry<Material, Integer> entry : required.entrySet()) {
-                Material material = entry.getKey();
-                int needed = entry.getValue();
-                int have = available.getOrDefault(material, 0);
-                if (needed == 0) continue; // Avoid division by zero
-                int crafts = have / needed;
-                maxCrafts = Math.min(maxCrafts, crafts);
-            }
-        } else if (recipe instanceof ShapedRecipe) {
-            ShapedRecipe shaped = (ShapedRecipe) recipe;
-            Map<Character, ItemStack> ingredientMap = shaped.getIngredientMap();
-            String[] shape = shaped.getShape();
-
-            // Normalize shape to handle 2x2 recipes in 3x3 grid
-            int height = shape.length;
-            int width = height > 0 ? shape[0].length() : 0;
-
-            // Check for recipe alignment (shifted positions)
-            for (int rowOffset = 0; rowOffset <= 3 - height; rowOffset++) {
-                for (int colOffset = 0; colOffset <= 3 - width; colOffset++) {
-                    int craftsForAlignment = Integer.MAX_VALUE;
-                    boolean validAlignment = true;
-
-                    for (int row = 0; row < height; row++) {
-                        for (int col = 0; col < width; col++) {
-                            char key = shape[row].charAt(col);
-                            if (key == ' ') continue;
-
-                            ItemStack required = ingredientMap.get(key);
-                            if (required == null || required.getType() == Material.AIR) continue;
-
-                            int slotIndex = (row + rowOffset) * 3 + (col + colOffset);
-                            ItemStack inSlot = slotIndex < matrix.length ? matrix[slotIndex] : null;
-                            int have = (inSlot != null && inSlot.getType() == required.getType()) ? inSlot.getAmount() : 0;
-                            int need = required.getAmount();
-
-                            if (need == 0) continue;
-                            int crafts = have / need;
-                            craftsForAlignment = Math.min(craftsForAlignment, crafts);
-                            if (crafts == 0) validAlignment = false;
-
-                        }
-                    }
-
-                    if (validAlignment) {
-                        maxCrafts = Math.min(maxCrafts, craftsForAlignment);
-                    }
-                }
-            }
-        }
-
-        // Handle case where no crafts are possible
-        if (maxCrafts == Integer.MAX_VALUE) {
-            return 0;
-        }
-
-        int totalItems = maxCrafts * perCraft;
-        return totalItems;
     }
 
-
+    /**
+     * Clic majuscule sur le résultat : le jeu fabrique tant qu'il reste de quoi (la plus petite pile de la grille) et de la place
+     * dans l'inventaire du joueur. Un inventaire plein ne fabrique, donc ne compte, rien.
+     */
+    private static int shiftCraftAmount(CraftItemEvent event, Player player, ItemStack result) {
+        ItemStack[] matrix = event.getInventory().getMatrix();
+        int[] amounts = new int[matrix.length];
+        for (int i = 0; i < matrix.length; i++) {
+            ItemStack slot = matrix[i];
+            amounts[i] = slot == null || slot.getType() == Material.AIR ? 0 : slot.getAmount();
+        }
+        int capacity = 0;
+        int maxStack = result.getMaxStackSize();
+        for (ItemStack slot : player.getInventory().getStorageContents()) {
+            if (slot == null || slot.getType() == Material.AIR) {
+                capacity += maxStack;
+            } else if (slot.isSimilar(result)) {
+                capacity += Math.max(0, maxStack - slot.getAmount());
+            }
+        }
+        return CraftCount.shiftAmount(amounts, result.getAmount(), capacity);
+    }
 }

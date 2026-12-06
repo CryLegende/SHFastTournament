@@ -8,36 +8,43 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.logging.Logger;
 
+/**
+ * Victoires de chaque joueur (wins.yml : uuid, puis nombre de victoires). Tout est gardé en mémoire ; le fichier est écrit hors du
+ * fil principal à chaque victoire, par un fichier temporaire puis un remplacement. Les méthodes sont utilisables depuis n'importe
+ * quel fil (PlaceholderAPI interroge hors du fil principal).
+ */
 public class WinsManager {
 
-    private final SHFastTournament plugin;
     private final File file;
-    private FileConfiguration config;
+    private final Logger logger;
+    // Lance l'écriture du fichier : un fil asynchrone du plugin, ou sur place quand le plugin n'est plus actif
+    private final Executor writer;
+    private final FileConfiguration config;
+    // Une victoire n'est pas encore dans le fichier
+    private boolean dirty;
+    // Une seule écriture du fichier à la fois, sans retenir le verrou des victoires pendant qu'elle dure
+    private final Object writeLock = new Object();
 
-    public WinsManager(SHFastTournament plugin) {
-        this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "wins.yml");
-        if (!file.exists()) {
-            try {
-                file.getParentFile().mkdirs();
-                file.createNewFile();
-            } catch (IOException e) {
-                plugin.getLogger().severe("Impossible de créer wins.yml");
-            }
-        }
+    WinsManager(File file, Logger logger, Executor writer) {
+        this.file = file;
+        this.logger = logger;
+        this.writer = writer;
         this.config = YamlConfiguration.loadConfiguration(file);
     }
 
-    // PlaceholderAPI peut interroger hors du thread principal
     public synchronized int getWins(UUID uuid) {
         return config.getInt(uuid.toString(), 0);
     }
 
-    public synchronized void addWin(UUID uuid) {
-        int wins = getWins(uuid) + 1;
-        config.set(uuid.toString(), wins);
-        save();
+    public void addWin(UUID uuid) {
+        synchronized (this) {
+            config.set(uuid.toString(), getWins(uuid) + 1);
+            dirty = true;
+        }
+        writer.execute(this::save);
     }
 
     /** Copie de toutes les victoires enregistrées (uuid -> total), pour l'importation en base du réseau. */
@@ -53,11 +60,25 @@ public class WinsManager {
         return out;
     }
 
-    private void save() {
-        try {
-            config.save(file);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Impossible de sauvegarder wins.yml");
+    /** Écrit wins.yml s'il a changé depuis la dernière écriture. À appeler aussi à l'arrêt du plugin. */
+    void save() {
+        synchronized (writeLock) {
+            String text;
+            synchronized (this) {
+                if (!dirty) {
+                    return;
+                }
+                dirty = false;
+                text = config.saveToString();
+            }
+            try {
+                EcritureAtomique.ecrire(file, text);
+            } catch (IOException e) {
+                synchronized (this) {
+                    dirty = true;
+                }
+                logger.severe("Impossible d'écrire " + file.getName() + " : " + e.getMessage());
+            }
         }
     }
 }

@@ -1,13 +1,12 @@
 package org.Cry_Legende.sHFastTournament;
 
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -125,7 +124,7 @@ public class TournamentCommand implements CommandExecutor {
                 }
                 Tournament currentTournament = activeCustom.getTournament();
                 // Vérifier que le tournoi est de type CUSTOM
-                if (!"CUSTOM".equalsIgnoreCase(currentTournament.getType())) {
+                if (activeCustom.kind() != Kind.CUSTOM) {
                     return true;
                 }
                 // Utilisation de la variable "objective" comme identifiant pour le tournoi CUSTOM
@@ -194,29 +193,11 @@ public class TournamentCommand implements CommandExecutor {
 
         String leaderName = Messages.get("status-no-leader", "Aucun");
         String leaderPoints = "0";
-        Map<UUID, Double> scores = active.getScoresSnapshot();
-        if (!scores.isEmpty()) {
-            Map.Entry<UUID, Double> topEntry = scores.entrySet().stream()
-                .max(Comparator.comparingDouble(Map.Entry::getValue))
-                .orElse(null);
-            if (topEntry != null) {
-                Player online = org.bukkit.Bukkit.getPlayer(topEntry.getKey());
-                // Participant d'un autre serveur : son pseudo vient de la base du réseau
-                String known = active.knownName(topEntry.getKey());
-                if (online != null) {
-                    leaderName = online.getName();
-                } else if (known != null) {
-                    leaderName = known;
-                } else {
-                    var offline = org.bukkit.Bukkit.getOfflinePlayer(topEntry.getKey());
-                    if (offline.getName() != null && !offline.getName().isEmpty()) {
-                        leaderName = offline.getName();
-                    } else {
-                        leaderName = topEntry.getKey().toString();
-                    }
-                }
-                leaderPoints = String.valueOf((int) Math.round(topEntry.getValue()));
-            }
+        // Même ordre que le podium : à égalité, l'ordre alphabétique des pseudos (un participant d'un autre serveur a son pseudo de la base)
+        Map.Entry<UUID, Double> topEntry = active.leader();
+        if (topEntry != null) {
+            leaderName = active.nameOf(topEntry.getKey());
+            leaderPoints = String.valueOf((int) Math.round(topEntry.getValue()));
         }
 
         for (String line : Messages.getList("tournament-status")) {
@@ -236,7 +217,7 @@ public class TournamentCommand implements CommandExecutor {
     }
 
     /** Réponse de /shfasttournament start avec SHNetwork : mêmes textes qu'un serveur seul. */
-    private String startMessage(NetworkTournaments.Outcome outcome, Tournament tournament) {
+    private Component startMessage(NetworkTournaments.Outcome outcome, Tournament tournament) {
         return switch (outcome) {
             case FORCED -> message("start-forced", "&7&l« &e&lSH &8&l» &7Le tournoi en cours a été arrêté par la commande &eforce&7.");
             case STARTED -> message("start-success", "&7&l« &a&lSH &8&l» &7Le tournoi &a%event-name%&7 a commencé.", "%event-name%", tournament.getDisplayName());
@@ -246,7 +227,7 @@ public class TournamentCommand implements CommandExecutor {
     }
 
     /** Réponse de /shfasttournament stop avec SHNetwork : mêmes textes qu'un serveur seul. */
-    private String stopMessage(NetworkTournaments.Outcome outcome) {
+    private Component stopMessage(NetworkTournaments.Outcome outcome) {
         return switch (outcome) {
             case STOPPED -> message("stop-success", "&7&l« &a&lSH &8&l» &7Le mini tournoi en cours a été arrêté.");
             case NONE -> message("stop-fail", "&7&l« &c&lSH &8&l» &7Aucun tournoi n'est en cours.");
@@ -254,17 +235,15 @@ public class TournamentCommand implements CommandExecutor {
         };
     }
 
-    private String networkError() {
+    private Component networkError() {
         return message("network-error", "&7&l« &c&lSH &8&l» &7La base du réseau ne répond pas : &cdemande annulée&7, voir la console.");
     }
 
     private String formatTime(int seconds) {
-        int min = seconds / 60;
-        int sec = seconds % 60;
-        return String.format("%02d:%02d", min, sec);
+        return ActiveTournament.formatTime(seconds);
     }
 
-    private String message(String key, String def, String... placeholders) {
+    private Component message(String key, String def, String... placeholders) {
         String text = Messages.get(key, def);
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             text = text.replace(placeholders[i], placeholders[i + 1]);
@@ -272,7 +251,7 @@ public class TournamentCommand implements CommandExecutor {
         return colorize(text);
     }
 
-    private String colorize(String input) {
-        return ChatColor.translateAlternateColorCodes('&', input == null ? "" : input);
+    private Component colorize(String input) {
+        return Texte.component(input);
     }
 }

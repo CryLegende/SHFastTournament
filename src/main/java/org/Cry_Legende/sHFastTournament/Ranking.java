@@ -7,6 +7,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
 
 import static org.Cry_Legende.sHFastTournament.network.TournamentDatabase.NO_TIER;
 
@@ -38,6 +41,21 @@ final class Ranking {
             out.add(new Result(s.uuid(), s.name(), place, s.score(), tier(place, s.score(), threshold), false));
         }
         return out;
+    }
+
+    /**
+     * Ordre d'un classement de ce serveur : points décroissants, à égalité l'ordre alphabétique des pseudos (sans tenir compte
+     * de la casse), puis l'uuid. La boss bar, la commande status, le podium et les récompenses suivent tous cet ordre.
+     */
+    static Comparator<Map.Entry<UUID, Double>> order(Function<UUID, String> names) {
+        return (a, b) -> {
+            int cmp = Double.compare(b.getValue(), a.getValue());
+            if (cmp != 0) {
+                return cmp;
+            }
+            cmp = String.CASE_INSENSITIVE_ORDER.compare(names.apply(a.getKey()), names.apply(b.getKey()));
+            return cmp != 0 ? cmp : a.getKey().toString().compareTo(b.getKey().toString());
+        };
     }
 
     /** Palier de récompense : top1, top2, top3, participation, ou aucun. */

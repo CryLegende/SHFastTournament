@@ -5,9 +5,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -106,32 +103,22 @@ final class RecordBook {
 
     /** Écrit records.yml (fichier temporaire puis remplacement : un arrêt en cours d'écriture ne laisse pas un fichier coupé). */
     void save() {
-        Map<UUID, Map<String, Long>> copy = new LinkedHashMap<>();
-        synchronized (this) {
-            if (!dirty) {
-                return;
-            }
-            dirty = false;
-            best.forEach((uuid, scores) -> copy.put(uuid, new LinkedHashMap<>(scores)));
-        }
         synchronized (writeLock) {
+            Map<UUID, Map<String, Long>> copy = new LinkedHashMap<>();
+            synchronized (this) {
+                if (!dirty) {
+                    return;
+                }
+                dirty = false;
+                best.forEach((uuid, scores) -> copy.put(uuid, new LinkedHashMap<>(scores)));
+            }
             YamlConfiguration yaml = new YamlConfiguration();
             copy.forEach((uuid, scores) -> {
                 ConfigurationSection section = yaml.createSection(uuid.toString());
                 scores.forEach(section::set);
             });
-            File parent = file.getParentFile();
-            File temp = new File(parent, file.getName() + ".tmp");
             try {
-                if (parent != null) {
-                    parent.mkdirs();
-                }
-                yaml.save(temp);
-                try {
-                    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
+                EcritureAtomique.ecrire(file, yaml.saveToString());
             } catch (IOException e) {
                 synchronized (this) {
                     dirty = true;

@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHFastTournament;
 
+import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.HashSet;
@@ -15,11 +16,16 @@ public class Tournament {
     private final String displayName;
     private final String description;
     private final String type;
+    private final Kind kind;
     private final String objective;
     private final String blacklist;
     private final String pointsName;
     private final String bossBar;
-    private final List<String> worldsBlacklist;
+    private final Set<String> worldsBlacklist;
+    // Couleur de la boss bar ; BLANC si la valeur de config n'en est pas une
+    private final BossBar.Color barColor;
+    // Valeur de boss-bar qui n'est pas une couleur (hors NONE), pour la signaler au chargement ; nulle sinon
+    private final String invalidBarColor;
     // Commandes console du début et de la fin du tournoi, sur chaque serveur qui le suit
     private final List<String> startCommands;
     private final List<String> endCommands;
@@ -35,16 +41,28 @@ public class Tournament {
         this.displayName = section.getString("display-name", "Tournament");
         this.description = section.getString("description", "");
         this.type = section.getString("type", "NONE");
+        this.kind = Kind.of(type);
         this.objective = section.getString("objective", "NONE");
         this.blacklist = section.getString("blacklist", "NONE");
         this.pointsName = section.getString("points-name", "points");
         this.bossBar = section.getString("boss-bar", "NONE");
-        this.worldsBlacklist = section.getStringList("worlds-blacklist");
+        this.worldsBlacklist = Set.copyOf(section.getStringList("worlds-blacklist"));
+        BossBar.Color color = parseColor(bossBar);
+        this.barColor = color != null ? color : BossBar.Color.WHITE;
+        this.invalidBarColor = color == null && !"NONE".equalsIgnoreCase(bossBar) ? bossBar : null;
         this.startCommands = List.copyOf(section.getStringList("start-commands"));
         this.endCommands = List.copyOf(section.getStringList("end-commands"));
         this.anyObjective = "NONE".equalsIgnoreCase(objective);
         this.objectiveIds = parseIds(objective);
         this.blacklistIds = parseIds(blacklist);
+    }
+
+    private static BossBar.Color parseColor(String name) {
+        try {
+            return BossBar.Color.valueOf(name.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static Set<String> parseIds(String raw) {
@@ -95,6 +113,10 @@ public class Tournament {
         return type;
     }
 
+    Kind kind() {
+        return kind;
+    }
+
     public String getObjective() {
         return objective;
     }
@@ -111,8 +133,18 @@ public class Tournament {
         return bossBar;
     }
 
-    public List<String> getWorldsBlacklist() {
-        return worldsBlacklist;
+    /** Vrai si rien ne compte dans ce monde (worlds-blacklist). */
+    boolean isWorldBlacklisted(String world) {
+        return worldsBlacklist.contains(world);
+    }
+
+    BossBar.Color barColor() {
+        return barColor;
+    }
+
+    /** La valeur de boss-bar quand ce n'est pas une couleur de boss bar (la barre est alors blanche), sinon nul. */
+    String invalidBarColor() {
+        return invalidBarColor;
     }
 
     public List<String> getStartCommands() {

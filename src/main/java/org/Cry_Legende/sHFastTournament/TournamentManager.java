@@ -1,13 +1,13 @@
 package org.Cry_Legende.sHFastTournament;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 public class TournamentManager {
@@ -42,7 +42,12 @@ public class TournamentManager {
         for (String key : tournamentsSection.getKeys(false)) {
             ConfigurationSection section = tournamentsSection.getConfigurationSection(key);
             if (section != null) {
-                loaded.put(key, new Tournament(key, section));
+                Tournament tournament = new Tournament(key, section);
+                if (tournament.invalidBarColor() != null) {
+                    SHFastTournament.getInstance().getLogger().warning("Tournoi " + key + " : boss-bar '" + tournament.invalidBarColor()
+                        + "' n'est pas une couleur de boss bar (BLUE, GREEN, PINK, PURPLE, RED, WHITE, YELLOW), la barre sera blanche.");
+                }
+                loaded.put(key, tournament);
             }
         }
         // En place : un tournoi en cours garde son objet Tournament et finit avec ses anciennes définitions
@@ -116,7 +121,7 @@ public class TournamentManager {
                                 pendingTournamentTask = null;
                                 return;
                             }
-                            Tournament randomTournament = enabledTournaments.get(new Random().nextInt(enabledTournaments.size()));
+                            Tournament randomTournament = enabledTournaments.get(ThreadLocalRandom.current().nextInt(enabledTournaments.size()));
                             startTournament(randomTournament);
                             pendingTournamentTask = null;
                         }
@@ -144,7 +149,7 @@ public class TournamentManager {
                     min = max;
                     max = tmp;
                 }
-                return new Random().nextInt(max - min + 1) + min;
+                return ThreadLocalRandom.current().nextInt(max - min + 1) + min;
             } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
                 return 10;
             }
