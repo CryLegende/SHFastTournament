@@ -89,8 +89,9 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 
 - `type: WALK` donne un point par bloc franchi à pied : rien ne compte en vol, en planeur, sur une monture ni dans un véhicule.
 - `type: CRAFT` compte les objets réellement fabriqués. Un clic sur le résultat qui ne fabrique rien (objet incompatible
-  au curseur, case de destination occupée, inventaire plein) ne compte pas. Avec un clic majuscule, le total est celui du
-  jeu : autant de fabrications que la plus petite pile de la grille, sans dépasser la place que le joueur a dans son inventaire.
+  au curseur, case de destination occupée, inventaire plein, double clic) ne compte pas. Avec un clic majuscule, le total est
+  celui du jeu : autant de fabrications que la plus petite pile de la grille, tant qu'un objet entre encore dans l'inventaire
+  (le reste de la dernière fabrication tombe au sol et compte). Ctrl+Q sur le résultat compte tout ce que la grille permet.
 - À égalité de points, le classement suit l'ordre alphabétique des pseudos (sans tenir compte de la casse). C'est le même
   ordre pour le rang de la boss bar, `status`, le podium et les récompenses.
 - `boss-bar` accepte `BLUE`, `GREEN`, `PINK`, `PURPLE`, `RED`, `WHITE` et `YELLOW` (le jeu n'a pas d'autre couleur). Une autre
