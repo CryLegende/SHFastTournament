@@ -159,7 +159,8 @@ reseau:
 #                     pour PLACEHOLDER, le placeholder entre % (exemple : '%cookieclicker_clickerclicks%').
 #   blacklist         "NONE" ou identifiants exclus, séparés par des virgules.
 #   points-name       Unité des points dans les messages.
-#   boss-bar          BLUE, GREEN, PINK, PURPLE, RED, WHITE, YELLOW ou NONE.
+#   boss-bar          BLUE, GREEN, PINK, PURPLE, RED, WHITE ou YELLOW. NONE : barre blanche. Une autre valeur donne aussi une
+#                     barre blanche, avec un avertissement dans la console à chaque chargement.
 #   worlds-blacklist  Mondes où rien ne compte (liste, à omettre si aucun). Sans effet pour PLACEHOLDER.
 #   start-commands    Commandes console au début du tournoi, sur chaque serveur qui le suit (liste, facultatif).
 #                     %seconds% = secondes restantes, %tournament% = id du tournoi.

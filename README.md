@@ -85,6 +85,19 @@ ni dans l'eau, ni sur une échelle, s'il a un bloc sous les pieds et si sa mont�
 slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur sont espacés d'au moins
 `settings.jump.min-interval-ticks`. Les réglages sont dans `settings.jump` et suivis par `reload`.
 
+## Tournois WALK, CRAFT et classement
+
+- `type: WALK` donne un point par bloc franchi à pied : rien ne compte en vol, en planeur, sur une monture ni dans un véhicule.
+- `type: CRAFT` compte les objets réellement fabriqués. Un clic sur le résultat qui ne fabrique rien (objet incompatible
+  au curseur, case de destination occupée, inventaire plein) ne compte pas. Avec un clic majuscule, le total est celui du
+  jeu : autant de fabrications que la plus petite pile de la grille, sans dépasser la place que le joueur a dans son inventaire.
+- À égalité de points, le classement suit l'ordre alphabétique des pseudos (sans tenir compte de la casse). C'est le même
+  ordre pour le rang de la boss bar, `status`, le podium et les récompenses.
+- `boss-bar` accepte `BLUE`, `GREEN`, `PINK`, `PURPLE`, `RED`, `WHITE` et `YELLOW` (le jeu n'a pas d'autre couleur). Une autre
+  valeur donne une barre blanche et un avertissement dans la console à chaque chargement de la config.
+- `wins.yml` et `records.yml` sont écrits hors du fil principal, par un fichier temporaire puis un remplacement : un arrêt
+  en pleine écriture ne les coupe jamais.
+
 ## Tournois PLACEHOLDER et commandes de début et de fin
 
 - `type: PLACEHOLDER` : les points d'un joueur sont ce que gagne le placeholder `objective` pendant le tournoi
