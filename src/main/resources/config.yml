@@ -155,6 +155,7 @@ reseau:
 #                     WALK, ITEM_PICKUP, SMELT, CROPS_BREAK, CRAFT, CUSTOM (points ajoutés par /shfasttournament custom)
 #                     ou PLACEHOLDER (points = ce que gagne le placeholder 'objective' pendant le tournoi, lu
 #                     chaque seconde pour chaque joueur connecté ; demande PlaceholderAPI).
+#                     BLOCK_PLACE ne compte pas ce qu'un outil transforme (terre labourée, chemin, bûche écorcée).
 #   objective         "NONE" ou identifiants séparés par des virgules (blocs, entités ou items selon le type) ;
 #                     pour PLACEHOLDER, le placeholder entre % (exemple : '%cookieclicker_clickerclicks%').
 #   blacklist         "NONE" ou identifiants exclus, séparés par des virgules.

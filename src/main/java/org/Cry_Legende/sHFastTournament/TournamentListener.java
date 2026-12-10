@@ -117,7 +117,7 @@ public class TournamentListener implements Listener {
             active.markPlaced(event.getBlockPlaced());
             return;
         }
-        if (kind != Kind.BLOCK_PLACE) return;
+        if (kind != Kind.BLOCK_PLACE || transformsBlock(event)) return;
         Tournament tournament = active.getTournament();
         Player player = event.getPlayer();
         if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
@@ -128,6 +128,18 @@ public class TournamentListener implements Listener {
         // Poser, casser et reposer au même endroit ne compte qu'une fois
         if (!active.firstPlacementAt(block)) return;
         active.addScore(player, 1);
+    }
+
+    /**
+     * Le jeu annonce comme une pose ce qu'un outil fait d'un bloc déjà là : terre labourée à la houe, chemin à la pelle, bûche
+     * écorcée à la hache, cuivre ciré… Une vraie pose a un bloc en main, ou remplit une case libre (graines, redstone).
+     */
+    private static boolean transformsBlock(BlockPlaceEvent event) {
+        Material hand = event.getItemInHand().getType();
+        if (hand.isBlock() && !hand.isAir()) return false;
+        // Cacao replanté : la case contenait déjà un cacao, mais la fève en main est bien ce qui se pose
+        return event.getBlockReplacedState().getType().isSolid()
+                && event.getBlockPlaced().getBlockData().getPlacementMaterial() != hand;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
