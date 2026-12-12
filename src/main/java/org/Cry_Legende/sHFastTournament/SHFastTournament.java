@@ -27,7 +27,7 @@ public class SHFastTournament extends JavaPlugin {
     private volatile FileConfiguration config;
     private volatile JumpSettings jumpSettings = JumpSettings.DEFAULT;
     private volatile boolean capDamageToHealth = true;
-    private volatile ActivePlayers activePlayers = new ActivePlayers("", "AFK", true, java.util.logging.Logger.getLogger("SHFastTournament"));
+    private volatile ActivePlayers activePlayers = new ActivePlayers("", 300, true, java.util.logging.Logger.getLogger("SHFastTournament"));
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
     private RecordBook recordBook;

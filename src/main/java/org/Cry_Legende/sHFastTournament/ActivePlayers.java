@@ -10,12 +10,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
 
 /**
- * Les joueurs qui comptent pour {@code settings.minimum-players} : ni les AFK, ni le staff en vanish.
+ * Les joueurs qui comptent pour {@code settings.minimum-players} : ni les inactifs, ni le staff en vanish.
  * <p>
- * Un joueur est AFK quand le placeholder {@code settings.active-players.afk-placeholder} (lu pour lui par PlaceholderAPI)
- * donne un texte, sans ses couleurs, qui contient {@code afk-text}. C'est ce que le serveur affiche déjà à côté du pseudo d'un
- * joueur inactif : la même notion partout. Le vanish est la métadonnée {@code vanished} que posent les plugins de vanish.
- * Aucun de ces plugins n'est une dépendance : un placeholder vide, ou illisible, laisse le joueur compter.
+ * Un joueur est inactif quand le placeholder {@code settings.active-players.idle-placeholder} (lu pour lui par PlaceholderAPI,
+ * un nombre de secondes écoulées sans présence) dépasse {@code max-idle-seconds}. Sur Opale c'est
+ * {@code %shafkdetect_inactif_secondes%} : l'horloge d'inactivité de SHAFKDetect, arrêtée par un pas, une rotation, un message,
+ * un bloc cassé ou un poisson pêché, au même seuil que son blocage (300 s). Le vanish est la métadonnée {@code vanished} que
+ * posent les plugins de vanish. Aucun de ces plugins n'est une dépendance : un placeholder vide, absent ou qui ne donne pas un
+ * nombre laisse le joueur compter.
  * <p>
  * Lu depuis le fil principal (le planificateur des tournois), une fois par seconde tant qu'aucun tournoi n'est en cours.
  */
@@ -24,22 +26,22 @@ final class ActivePlayers {
     private static final String VANISH_METADATA = "vanished";
 
     private final String placeholder;
-    private final String afkText;
+    private final double maxIdleSeconds;
     private final boolean ignoreVanished;
     private final Logger log;
     // Un seul avertissement par chargement de la config : le planificateur lit chaque joueur chaque seconde
     private final AtomicBoolean warned = new AtomicBoolean();
 
-    ActivePlayers(String placeholder, String afkText, boolean ignoreVanished, Logger log) {
+    ActivePlayers(String placeholder, double maxIdleSeconds, boolean ignoreVanished, Logger log) {
         this.placeholder = placeholder == null ? "" : placeholder.trim();
-        this.afkText = afkText == null ? "" : afkText;
+        this.maxIdleSeconds = maxIdleSeconds;
         this.ignoreVanished = ignoreVanished;
         this.log = log;
     }
 
     static ActivePlayers from(FileConfiguration config, Logger log) {
         String base = "settings.active-players.";
-        return new ActivePlayers(config.getString(base + "afk-placeholder", ""), config.getString(base + "afk-text", "AFK"),
+        return new ActivePlayers(config.getString(base + "idle-placeholder", ""), config.getDouble(base + "max-idle-seconds", 300),
             config.getBoolean(base + "ignore-vanished", true), log);
     }
 
@@ -73,7 +75,7 @@ final class ActivePlayers {
         if (ignoreVanished && isVanished(player)) {
             return false;
         }
-        return placeholder.isEmpty() || !isAfk(player);
+        return placeholder.isEmpty() || !isIdle(player);
     }
 
     private static boolean isVanished(Player player) {
@@ -85,17 +87,18 @@ final class ActivePlayers {
         return false;
     }
 
-    private boolean isAfk(Player player) {
-        if (afkText.isEmpty() || !Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            warnOnce("PlaceholderAPI absent : aucun joueur n'est compté AFK.");
+    private boolean isIdle(Player player) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            warnOnce("PlaceholderAPI absent : aucun joueur n'est compté inactif.");
             return false;
         }
         String shown = PlaceholderHook.parse(player, placeholder);
-        if (unresolved(placeholder, shown)) {
-            warnOnce("le placeholder " + placeholder + " n'est pas résolu (plugin absent ?) : aucun joueur n'est compté AFK.");
+        double seconds = seconds(Texte.plain(shown == null ? "" : shown));
+        if (Double.isNaN(seconds)) {
+            warnOnce("le placeholder " + placeholder + " ne donne pas un nombre de secondes (plugin absent ?) : aucun joueur n'est compté inactif.");
             return false;
         }
-        return isAfk(Texte.plain(shown), afkText);
+        return isIdle(seconds, maxIdleSeconds);
     }
 
     private void warnOnce(String message) {
@@ -104,13 +107,25 @@ final class ActivePlayers {
         }
     }
 
-    /** Vrai si le texte lu contient le texte des AFK (majuscules et minuscules comptent : « AFK » n'est pas « isafk »). */
-    static boolean isAfk(String shownWithoutColors, String afkText) {
-        return shownWithoutColors != null && !afkText.isEmpty() && shownWithoutColors.contains(afkText);
+    /** Vrai au-delà du seuil (strictement : un joueur à 300 s pile compte encore). */
+    static boolean isIdle(double seconds, double maxIdleSeconds) {
+        return seconds > maxIdleSeconds;
     }
 
-    /** PlaceholderAPI rend le texte tel quel quand le placeholder n'existe pas. */
-    static boolean unresolved(String template, String shown) {
-        return shown == null || shown.equals(template);
+    /** Le nombre de secondes écrit par le placeholder (virgule ou point), NaN si ce n'est pas un nombre ou s'il est négatif. */
+    static double seconds(String shownWithoutColors) {
+        if (shownWithoutColors == null) {
+            return Double.NaN;
+        }
+        String text = shownWithoutColors.trim().replace(',', '.');
+        if (text.isEmpty()) {
+            return Double.NaN;
+        }
+        try {
+            double value = Double.parseDouble(text);
+            return Double.isFinite(value) && value >= 0 ? value : Double.NaN;
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
     }
 }

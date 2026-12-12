@@ -38,12 +38,13 @@ settings:
 
   # Quels joueurs en ligne comptent pour minimum-players.
   active-players:
-    # Placeholder PlaceholderAPI lu pour chaque joueur en ligne. Vide = tous les joueurs comptent (hors vanish).
-    # Celui-ci donne « (AFK) » à côté d'un joueur inactif (JetsAntiAFKPro) : la notion d'AFK du serveur.
-    afk-placeholder: '%jetsantiafkpro_isafk%'
-    # Le joueur est AFK quand le texte lu, sans ses couleurs, contient ce texte (majuscules et minuscules comptent).
-    # Un placeholder qui n'existe pas (plugin absent) n'exclut personne et le signale une fois dans la console.
-    afk-text: AFK
+    # Placeholder PlaceholderAPI lu pour chaque joueur en ligne : les secondes écoulées sans présence. Vide = tous les joueurs
+    # comptent (hors vanish). Celui-ci est l'horloge d'inactivité de SHAFKDetect (aucun pas, aucune rotation, aucun message,
+    # aucun bloc cassé ni poisson pêché), la notion d'AFK du serveur.
+    idle-placeholder: '%shafkdetect_inactif_secondes%'
+    # Le joueur est inactif (AFK) au-delà de ce nombre de secondes, comme le blocage de SHAFKDetect (release.idle-seconds).
+    # Un placeholder qui n'existe pas, ou qui ne donne pas un nombre, n'exclut personne et le signale une fois dans la console.
+    max-idle-seconds: 300
     # Ne pas compter les joueurs cachés par un plugin de vanish (métadonnée « vanished »).
     ignore-vanished: true
     # Secondes pendant lesquelles un nombre de joueurs actifs sous le minimum est toléré avant d'annuler le compte à rebours
