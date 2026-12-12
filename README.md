@@ -99,6 +99,29 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 - `wins.yml` et `records.yml` sont écrits hors du fil principal, par un fichier temporaire puis un remplacement : un arrêt
   en pleine écriture ne les coupe jamais.
 
+## Joueurs actifs, dégâts, casses des enchants et pêche
+
+- **`settings.minimum-players` compte les joueurs actifs**, pas les joueurs en ligne : un joueur AFK ou en vanish ne compte pas.
+  Le joueur est AFK quand le placeholder de `settings.active-players.afk-placeholder` (lu par PlaceholderAPI pour lui) donne un
+  texte qui contient `afk-text`. Avec `%jetsantiafkpro_isafk%` et `AFK`, c'est la notion que le serveur affiche déjà à côté du
+  pseudo d'un joueur inactif (JetsAntiAFKPro, `seconds_until_afk`, 120 secondes par défaut). Un placeholder vide compte tous les joueurs ; un placeholder qui n'existe pas n'exclut personne
+  (un avertissement est écrit une fois dans la console). Le vanish est la métadonnée `vanished` que posent les plugins de vanish
+  (`ignore-vanished`). Le compte à rebours du prochain tournoi n'est annulé que si le nombre reste insuffisant pendant
+  `grace-seconds`, et le tournoi ne part que s'il y a encore assez de joueurs actifs à l'heure du tirage. Le mode réseau
+  (SHNetwork) garde le compte de tout le réseau.
+- **Tournois `MAKE_DAMAGE`** : avec `settings.damage.cap-to-health: true`, un coup compte au plus la vie qu'il reste à la cible
+  avant lui, armure et absorption déduites (les points sont la vie réellement retirée). Une cible sans vie (cadre, wagonnet,
+  bateau) ne rapporte rien. `false` compte les dégâts du coup, sans plafond.
+- **`ignore-plugin-breaks: true`** (par tournoi `BLOCK_BREAK` ou `CROPS_BREAK`) : seul le coup du joueur compte, pas les blocs
+  qu'un autre plugin casse en plus (zone d'une houe, arbre abattu d'un coup). Le jeu émet exactement un `BlockBreakEvent` pour le
+  coup d'un joueur ; un plugin qui casse d'autres blocs doit émettre un événement dérivé. SHEnchants le fait avec
+  `break-events: typed` : sans cela, ces casses comptent comme celles du joueur.
+- **`wait-multiplier`** (par tournoi `FISHING`) : facteur de l'attente avant la touche pendant le tournoi, `0.5` = attente divisée
+  par deux (mesuré sur un micro serveur : 21 s du lancer à la touche hors tournoi, 12 s en tournoi). Il s'applique au lancer, aux bornes d'attente que le jeu et les autres plugins ont déjà réglées ; l'Appât
+  se retranche ensuite et reste appliqué. Rien n'est gardé après le tournoi : le lancer suivant repart des valeurs du jeu.
+- **Règles affichées** : une ligne sous l'annonce du début (et à la connexion d'un joueur pendant le tournoi) dit ce qui change
+  (`note-plugin-breaks`, `note-fishing-speed`, `note-damage-cap` de `messages.yml`).
+
 ## Tournois PLACEHOLDER et commandes de début et de fin
 
 - `type: PLACEHOLDER` : les points d'un joueur sont ce que gagne le placeholder `objective` pendant le tournoi
@@ -117,7 +140,7 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 
 ## Dépendances
 
-- Optionnelles : `PlaceholderAPI`, `SHLogs`, `SHNetwork`
+- Optionnelles : `PlaceholderAPI` (tournois `PLACEHOLDER`, joueurs AFK), `SHLogs`, `SHNetwork`
 
 ## Commandes
 

@@ -8,7 +8,9 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Damageable;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -96,6 +98,7 @@ public class TournamentListener implements Listener {
             // Bloc posé pendant le tournoi (bûche, pierre, minerai récupéré au Toucher de soie...) : ne compte pas
             if (active.consumePlaced(block)) return;
         }
+        if (tournament.ignorePluginBreaks() && isPluginBreak(event)) return;
         String blockType = block.getType().name();
         if (!tournament.acceptsObjective(blockType)) return;
         if (tournament.isBlacklisted(blockType)) return;
@@ -105,6 +108,16 @@ public class TournamentListener implements Listener {
             if (!(data instanceof Ageable ageable) || ageable.getAge() != ageable.getMaximumAge()) return;
         }
         active.addScore(player, 1);
+    }
+
+    /**
+     * Vrai pour un bloc cassé en plus par un plugin (zone d'une houe, arbre abattu d'un coup) et non par le coup du joueur.
+     * Le jeu émet exactement {@link BlockBreakEvent} pour le coup d'un joueur ; un enchant de SHEnchants émet son propre type
+     * (un {@link BlockBreakEvent} dérivé, {@code break-events: typed}), que SHEnchants reconnaît lui-même de cette façon.
+     * Le plugin n'est pas une dépendance : seule la classe de l'événement est lue.
+     */
+    static boolean isPluginBreak(BlockBreakEvent event) {
+        return event.getClass() != BlockBreakEvent.class;
     }
 
     /** Pose de blocs : compte en BLOCK_PLACE, et pendant un tournoi BLOCK_BREAK retient chaque bloc posé (le recasser ne rapportera rien). */
@@ -174,6 +187,10 @@ public class TournamentListener implements Listener {
     public void onPlayerFish(PlayerFishEvent event) {
         ActiveTournament active = running(Kind.FISHING);
         if (active == null) return;
+        if (event.getState() == PlayerFishEvent.State.FISHING) {
+            speedUpHook(active.getTournament(), event);
+            return;
+        }
         if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH) return;
         Entity caught = event.getCaught();
         if (caught == null) return;
@@ -189,6 +206,25 @@ public class TournamentListener implements Listener {
         active.addScore(player, 1);
     }
 
+    /**
+     * Le lancer d'une canne pendant un tournoi de pêche : l'attente du poisson est multipliée par le facteur du tournoi
+     * ({@code wait-multiplier}). Les bornes sont celles que le jeu et les autres plugins ont déjà réglées à ce moment ; l'Appât
+     * se retranche ensuite du tirage et reste donc appliqué. Rien n'est gardé : le crochet suivant repart des valeurs du jeu.
+     */
+    private void speedUpHook(Tournament tournament, PlayerFishEvent event) {
+        double factor = tournament.waitMultiplier();
+        if (factor == 1.0) return;
+        Player player = event.getPlayer();
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
+        FishHook hook = event.getHook();
+        int[] wait = FishingSpeed.scale(hook.getMinWaitTime(), hook.getMaxWaitTime(), factor);
+        hook.setWaitTime(wait[0], wait[1]);
+    }
+
+    /**
+     * Un coup de joueur sur une cible. Au niveau MONITOR le jeu n'a pas encore retiré la vie : la santé de la cible est celle
+     * d'avant le coup, ce qui permet le plafond {@code settings.damage.cap-to-health} (points = vie réellement retirée).
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         ActiveTournament active = running(Kind.MAKE_DAMAGE);
@@ -199,7 +235,16 @@ public class TournamentListener implements Listener {
         if (tournament.isBlacklisted(event.getEntity().getType().name())) return;
         if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
 
-        active.addScore(player, event.getDamage());
+        if (!plugin.capDamageToHealth()) {
+            active.addScore(player, event.getDamage());
+            return;
+        }
+        // Sans vie (cadre, wagonnet, bateau) rien n'est retiré : rien ne compte
+        if (!(event.getEntity() instanceof Damageable victim)) return;
+        double points = DamageScore.capped(event.getFinalDamage(), victim.getHealth());
+        if (points > 0) {
+            active.addScore(player, points);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

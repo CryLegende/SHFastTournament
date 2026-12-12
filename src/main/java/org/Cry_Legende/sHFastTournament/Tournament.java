@@ -33,6 +33,10 @@ public class Tournament {
     private final boolean anyObjective;
     private final Set<String> objectiveIds;
     private final Set<String> blacklistIds;
+    // BLOCK_BREAK et CROPS_BREAK : seule la casse du joueur compte, pas celle qu'un autre plugin émet à sa place
+    private final boolean ignorePluginBreaks;
+    // FISHING : facteur du délai avant la touche pendant ce tournoi (0,5 = deux fois plus vite), 1 = inchangé
+    private final double waitMultiplier;
 
     public Tournament(String id, ConfigurationSection section) {
         this.id = id;
@@ -55,6 +59,8 @@ public class Tournament {
         this.anyObjective = "NONE".equalsIgnoreCase(objective);
         this.objectiveIds = parseIds(objective);
         this.blacklistIds = parseIds(blacklist);
+        this.ignorePluginBreaks = section.getBoolean("ignore-plugin-breaks", false);
+        this.waitMultiplier = FishingSpeed.multiplier(section.getDouble("wait-multiplier", 1.0));
     }
 
     private static BossBar.Color parseColor(String name) {
@@ -153,6 +159,16 @@ public class Tournament {
 
     public List<String> getEndCommands() {
         return endCommands;
+    }
+
+    /** Vrai si une casse émise par un autre plugin (enchant de zone, abattage d'arbre) ne compte pas. */
+    boolean ignorePluginBreaks() {
+        return ignorePluginBreaks;
+    }
+
+    /** Facteur du délai avant la touche des joueurs qui pêchent pendant ce tournoi ; 1 = aucun changement. */
+    double waitMultiplier() {
+        return waitMultiplier;
     }
 
     /** Tournoi dont les points sont la hausse d'un placeholder ('objective'). */

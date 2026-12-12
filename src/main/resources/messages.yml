@@ -17,6 +17,14 @@ tournament-start:
 - '&f█████████'
 # Texte de %duration% dans tournament-start. %minutes% = durée du tournoi en minutes.
 duration: '%minutes% min'
+# Règles du tournoi que le joueur ne devine pas : une ligne sous l'annonce du début, et à la connexion d'un joueur pendant le
+# tournoi. Chaque ligne ne part que si la règle s'applique au tournoi. Vide = aucune ligne.
+# Tournois avec ignore-plugin-breaks : true.
+note-plugin-breaks: '&7&l« &e&lSH &8&l» &7Les casses en plus des enchants ne comptent pas.'
+# Tournois de pêche avec wait-multiplier. %speed% = par combien l'attente est divisée (2 pour 0,5).
+note-fishing-speed: '&7&l« &e&lSH &8&l» &7L''attente d''une touche est divisée par &e%speed% &7en tournoi.'
+# Tournois de dégâts quand settings.damage.cap-to-health est vrai.
+note-damage-cap: '&7&l« &e&lSH &8&l» &7Un coup compte au plus la vie restante de la cible.'
 tournament-end:
 - ''
 - '&7&l« &5&lMini tournoi &8&l» &7Fin du tournoi: &a%event-name%'

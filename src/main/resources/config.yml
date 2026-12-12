@@ -32,8 +32,29 @@
 # ======================================================================== #
 
 settings:
-  # Nombre minimum de joueurs en ligne pour lancer un tournoi automatique.
+  # Nombre minimum de joueurs actifs pour lancer un tournoi automatique. Un joueur AFK ou le staff en vanish ne compte pas
+  # (voir active-players).
   minimum-players: 10
+
+  # Quels joueurs en ligne comptent pour minimum-players.
+  active-players:
+    # Placeholder PlaceholderAPI lu pour chaque joueur en ligne. Vide = tous les joueurs comptent (hors vanish).
+    # Celui-ci donne « (AFK) » à côté d'un joueur inactif (JetsAntiAFKPro) : la notion d'AFK du serveur.
+    afk-placeholder: '%jetsantiafkpro_isafk%'
+    # Le joueur est AFK quand le texte lu, sans ses couleurs, contient ce texte (majuscules et minuscules comptent).
+    # Un placeholder qui n'existe pas (plugin absent) n'exclut personne et le signale une fois dans la console.
+    afk-text: AFK
+    # Ne pas compter les joueurs cachés par un plugin de vanish (métadonnée « vanished »).
+    ignore-vanished: true
+    # Secondes pendant lesquelles un nombre de joueurs actifs sous le minimum est toléré avant d'annuler le compte à rebours
+    # du prochain tournoi (un joueur qui passe AFK une seconde ne remet pas le délai à zéro). 0 = annulation immédiate.
+    grace-seconds: 30
+
+  # Tournois MAKE_DAMAGE.
+  damage:
+    # Un coup compte au plus la vie qu'il reste à la cible avant lui (armure et absorption déduites), donc les points sont la
+    # vie réellement retirée. Faux = les dégâts du coup, sans plafond.
+    cap-to-health: true
 
   # Délai en minutes avant le prochain tournoi automatique : un nombre ("3") ou une plage ("10-20").
   interval: 24-40
@@ -163,6 +184,12 @@ reseau:
 #   boss-bar          BLUE, GREEN, PINK, PURPLE, RED, WHITE ou YELLOW. NONE : barre blanche. Une autre valeur donne aussi une
 #                     barre blanche, avec un avertissement dans la console à chaque chargement.
 #   worlds-blacklist  Mondes où rien ne compte (liste, à omettre si aucun). Sans effet pour PLACEHOLDER.
+#   ignore-plugin-breaks  BLOCK_BREAK et CROPS_BREAK : true = seul le coup du joueur compte, pas les blocs qu'un autre plugin
+#                     casse en plus (zone d'une houe, arbre abattu d'un coup). Faux par défaut. Demande que ces casses soient
+#                     émises sous un type d'événement à elles ; SHEnchants le fait avec « break-events: typed ».
+#   wait-multiplier   FISHING : facteur de l'attente avant la touche pendant ce tournoi (0.5 = attente divisée par deux, un lancer
+#                     jusqu'à la touche dure 40 % de moins). 1 par défaut = inchangé. S'applique aux lancers faits pendant le tournoi, hors worlds-blacklist ; l'Appât
+#                     et les autres réglages d'attente restent appliqués.
 #   start-commands    Commandes console au début du tournoi, sur chaque serveur qui le suit (liste, facultatif).
 #                     %seconds% = secondes restantes, %tournament% = id du tournoi.
 #   end-commands      Commandes console à la fin du tournoi, qu'il se termine, soit arrêté ou remplacé (liste, facultatif).

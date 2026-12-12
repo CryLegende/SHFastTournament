@@ -17,6 +17,8 @@ public class TournamentManager {
     private volatile ActiveTournament activeTournament = null;
     private BukkitRunnable autoSchedulerTask;
     private BukkitRunnable pendingTournamentTask;
+    // Tolérance du nombre minimum de joueurs actifs (lue par le seul fil du planificateur)
+    private final MinimumGate gate = new MinimumGate();
 
     public void shutdown() {
         if (autoSchedulerTask != null) {
@@ -88,45 +90,55 @@ public class TournamentManager {
     }
 
     /**
-     * Lance une tâche récurrente pour démarrer automatiquement un tournoi si les conditions sont remplies.
+     * Lance une tâche récurrente pour démarrer automatiquement un tournoi si les conditions sont remplies : au moins
+     * {@code settings.minimum-players} joueurs actifs (ni AFK, ni en vanish). Le compte à rebours n'est annulé que si le
+     * nombre reste insuffisant pendant {@code settings.active-players.grace-seconds}, et le tournoi ne part que s'il y a
+     * encore assez de joueurs à l'heure du tirage.
      */
     void startAutoScheduler() {
         autoSchedulerTask = new BukkitRunnable() {
             @Override
             public void run() {
-                if (activeTournament != null) return;
-
-                int onlineCount = Bukkit.getOnlinePlayers().size();
-                int minimumPlayers = SHFastTournament.getInstance().getConfig().getInt("settings.minimum-players", 10);
-                if (onlineCount < minimumPlayers) {
-                    if (pendingTournamentTask != null) {
-                        pendingTournamentTask.cancel();
-                        pendingTournamentTask = null;
-                    }
+                if (activeTournament != null) {
+                    gate.reset();
                     return;
                 }
 
+                SHFastTournament plugin = SHFastTournament.getInstance();
+                int minimumPlayers = plugin.getConfig().getInt("settings.minimum-players", 10);
+                boolean enough = plugin.activePlayers().atLeast(minimumPlayers);
+                long graceMillis = Math.max(0, plugin.getConfig().getLong("settings.active-players.grace-seconds", 30)) * 1000L;
+                if (gate.mustCancel(enough, System.currentTimeMillis(), graceMillis) && pendingTournamentTask != null) {
+                    pendingTournamentTask.cancel();
+                    pendingTournamentTask = null;
+                }
+                if (!enough) return;
+
                 if (pendingTournamentTask == null) {
-                    Object intervalObj = SHFastTournament.getInstance().getConfig().get("settings.interval", "10");
+                    Object intervalObj = plugin.getConfig().get("settings.interval", "10");
                     int delayMinutes = parseInterval(intervalObj);
-                    Bukkit.getLogger().info("Tournoi automatique programmé dans " + delayMinutes + " minute(s).");
+                    Bukkit.getLogger().info("Tournoi automatique programmé dans " + delayMinutes + " minute(s) ("
+                        + plugin.activePlayers().count() + " joueur(s) actif(s) sur " + Bukkit.getOnlinePlayers().size() + " en ligne).");
                     pendingTournamentTask = new BukkitRunnable() {
                         @Override
                         public void run() {
+                            pendingTournamentTask = null;
+                            // Les joueurs sont peut-être partis ou passés AFK pendant l'attente : le compte à rebours se relance seul
+                            if (!plugin.activePlayers().atLeast(plugin.getConfig().getInt("settings.minimum-players", 10))) {
+                                return;
+                            }
                             List<Tournament> enabledTournaments = tournaments.values().stream()
                                 .filter(Tournament::isEnabled)
                                 .collect(Collectors.toList());
                             if (enabledTournaments.isEmpty()) {
                                 Bukkit.getLogger().warning("Aucun tournoi activé dans la configuration !");
-                                pendingTournamentTask = null;
                                 return;
                             }
                             Tournament randomTournament = enabledTournaments.get(ThreadLocalRandom.current().nextInt(enabledTournaments.size()));
                             startTournament(randomTournament);
-                            pendingTournamentTask = null;
                         }
                     };
-                    pendingTournamentTask.runTaskLater(SHFastTournament.getInstance(), delayMinutes * 60L * 20L);
+                    pendingTournamentTask.runTaskLater(plugin, delayMinutes * 60L * 20L);
                 }
             }
         };

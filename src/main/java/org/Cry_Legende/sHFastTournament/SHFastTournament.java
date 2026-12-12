@@ -26,6 +26,8 @@ public class SHFastTournament extends JavaPlugin {
     // Remplacés par reload() pendant que les écouteurs des threads des régions lisent
     private volatile FileConfiguration config;
     private volatile JumpSettings jumpSettings = JumpSettings.DEFAULT;
+    private volatile boolean capDamageToHealth = true;
+    private volatile ActivePlayers activePlayers = new ActivePlayers("", "AFK", true, java.util.logging.Logger.getLogger("SHFastTournament"));
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
     private RecordBook recordBook;
@@ -182,11 +184,23 @@ public class SHFastTournament extends JavaPlugin {
     private void applyConfig(FileConfiguration loaded) {
         config = loaded;
         jumpSettings = JumpSettings.from(loaded.getConfigurationSection("settings.jump"));
+        capDamageToHealth = loaded.getBoolean("settings.damage.cap-to-health", true);
+        activePlayers = ActivePlayers.from(loaded, getLogger());
     }
 
     /** Réglages des tournois JUMP, lus une fois par chargement de la config. */
     JumpSettings jumpSettings() {
         return jumpSettings;
+    }
+
+    /** settings.damage.cap-to-health, lu une fois par chargement de la config. */
+    boolean capDamageToHealth() {
+        return capDamageToHealth;
+    }
+
+    /** Les joueurs qui comptent pour settings.minimum-players. */
+    ActivePlayers activePlayers() {
+        return activePlayers;
     }
 
     /** Écriture de fichier hors du fil principal ; sur place si le plugin n'est plus actif (arrêt). */

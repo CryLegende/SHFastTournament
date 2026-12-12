@@ -160,6 +160,34 @@ public class ActiveTournament extends BukkitRunnable {
                 .replace("%description%", tournament.getDescription());
             Texte.broadcast(msg);
         }
+        for (String note : ruleNotes()) {
+            Texte.broadcast(note);
+        }
+    }
+
+    /**
+     * Les règles de ce tournoi que le joueur ne devine pas, une ligne chacune sous l'annonce (début, et connexion pendant le
+     * tournoi) : casses des enchants non comptées, touches plus rapides, coups plafonnés à la vie de la cible. Vide quand
+     * aucune ne s'applique ; un texte vide dans messages.yml supprime sa ligne.
+     */
+    List<String> ruleNotes() {
+        List<String> notes = new ArrayList<>(3);
+        if (tournament.ignorePluginBreaks() && (kind == Kind.BLOCK_BREAK || kind == Kind.CROPS_BREAK)) {
+            addNote(notes, Messages.get("note-plugin-breaks"));
+        }
+        if (kind == Kind.FISHING && tournament.waitMultiplier() != 1.0) {
+            addNote(notes, Messages.get("note-fishing-speed").replace("%speed%", FishingSpeed.speedText(tournament.waitMultiplier())));
+        }
+        if (kind == Kind.MAKE_DAMAGE && SHFastTournament.getInstance().capDamageToHealth()) {
+            addNote(notes, Messages.get("note-damage-cap"));
+        }
+        return notes;
+    }
+
+    private static void addNote(List<String> notes, String text) {
+        if (!text.isBlank()) {
+            notes.add(text);
+        }
     }
 
     /**
@@ -416,7 +444,14 @@ public class ActiveTournament extends BukkitRunnable {
         if (lines.isEmpty()) {
             return;
         }
-        for (String line : lines) {
+        List<String> notes = ruleNotes();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            // Les règles se lisent avant la ligne vide qui ferme l'annonce
+            if (i == lines.size() - 1 && line.isBlank()) {
+                notes.forEach(note -> Texte.send(player, note));
+                notes = List.of();
+            }
             String msg = line.replace("%event-id%", tournament.getId())
                 .replace("%event-name%", tournament.getDisplayName())
                 .replace("%event-type%", tournament.getType())
@@ -428,6 +463,7 @@ public class ActiveTournament extends BukkitRunnable {
                 .replace("%time-total%", formatTime(tournament.getTime() * 60));
             Texte.send(player, msg);
         }
+        notes.forEach(note -> Texte.send(player, note));
     }
 
     @Override
