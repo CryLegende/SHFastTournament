@@ -74,12 +74,24 @@ settings:
     - SURVIVAL
     - ADVENTURE
 
+  # Mi-temps : à chaque participant, et à lui seul, un message avec le nombre de participants et sa place (jamais ses points
+  # ni l'écart avec les autres : la quantité à faire pour monter reste inconnue). Le texte est « halftime » de messages.yml
+  # (vide = aucun message) et le son « halftime » de sounds.
+  halftime:
+    enabled: true
+    # Moment du message, en % de la durée du tournoi (10 à 90).
+    at: 50
+
   # Sons du tournoi : chaque son a son volume (-volume) et sa hauteur (-pitch). Vide ou none : aucun son.
   sounds:
     # Début d'un tournoi, joué à tous les joueurs.
     tournament-start: BLOCK_NOTE_BLOCK_BELL
     tournament-start-volume: 1.0
     tournament-start-pitch: 1.0
+    # Mi-temps, joué aux participants avec leur message.
+    halftime: BLOCK_NOTE_BLOCK_CHIME
+    halftime-volume: 0.5
+    halftime-pitch: 1.2
     # Fin, pour le 1er (s'il a une récompense).
     tournament-end-first: UI_TOAST_CHALLENGE_COMPLETE
     tournament-end-first-volume: 0.5

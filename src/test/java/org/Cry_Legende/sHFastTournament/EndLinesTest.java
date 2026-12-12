@@ -55,4 +55,13 @@ class EndLinesTest {
         assertEquals("", EndLines.record(new RecordBook.Outcome(10, true), 20, "p", "T", silent));
         assertEquals("", EndLines.record(new RecordBook.Outcome(10, false), 5, "p", "T", silent));
     }
+
+    @Test
+    void halftimeSaysParticipantsAndPlaceOnly() {
+        String template = "Mi-temps %participants%, vous etes %place%";
+        assertEquals("Mi-temps 12 participants, vous etes 3e",
+            EndLines.halftime(template, 12, 3, "%count% participant", "%count% participants"));
+        assertEquals("Mi-temps 1 participant, vous etes 1er",
+            EndLines.halftime(template, 1, 1, "%count% participant", "%count% participants"));
+    }
 }

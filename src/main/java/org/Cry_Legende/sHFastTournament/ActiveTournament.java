@@ -42,6 +42,8 @@ public class ActiveTournament extends BukkitRunnable {
     private volatile Map<UUID, Integer> rankCache = new HashMap<>();
     private volatile boolean ranksDirty = false;
     private volatile boolean closed = false;
+    // Mi-temps : le message de position part une seule fois (déjà fait pour un serveur qui rejoint après la mi-temps)
+    private volatile boolean halftimeDone = false;
     // Blocs posés pendant le tournoi : les casser ne rapporte rien (boucle pose/casse, minerai au Toucher de soie)
     private final Set<BlockKey> placedBlocks = ConcurrentHashMap.newKeySet();
     // Positions déjà comptées en BLOCK_PLACE : reposer au même endroit ne rapporte plus
@@ -85,6 +87,7 @@ public class ActiveTournament extends BukkitRunnable {
         this.startTime = startTime;
         this.endTime = startTime + durationMillis;
         scores.onChange(() -> ranksDirty = true);
+        this.halftimeDone = !halftimeEnabled() || (!announce && System.currentTimeMillis() >= halftimeMoment());
         this.gains = tournament.isPlaceholder() ? new PlaceholderGains() : null;
         if (announce) {
             announceStart();
@@ -521,6 +524,46 @@ public class ActiveTournament extends BukkitRunnable {
                     player.sendActionBar(components.computeIfAbsent(message, Texte::component));
                 }
             }
+        }
+        if (!halftimeDone && System.currentTimeMillis() >= halftimeMoment()) {
+            halftimeDone = true;
+            sendHalftime();
+        }
+    }
+
+    private static boolean halftimeEnabled() {
+        return SHFastTournament.getInstance().getConfig().getBoolean("settings.halftime.enabled", true);
+    }
+
+    /** Instant de la mi-temps : settings.halftime.at % de la durée écoulés (50 par défaut, entre 10 et 90). */
+    private long halftimeMoment() {
+        double percent = SHFastTournament.getInstance().getConfig().getDouble("settings.halftime.at", 50);
+        percent = Math.max(10, Math.min(90, percent));
+        return startTime + (long) ((endTime - startTime) * percent / 100.0);
+    }
+
+    /**
+     * Mi-temps : à chaque participant connecté, et à lui seul, le nombre de participants et sa place. Jamais de points ni
+     * d'écart, pour que la quantité à faire pour monter reste inconnue.
+     */
+    private void sendHalftime() {
+        String template = Messages.get("halftime");
+        if (template.isBlank()) {
+            return;
+        }
+        String one = Messages.get("halftime-participant-one", "%count% participant");
+        String many = Messages.get("halftime-participant-many", "%count% participants");
+        int participants = getParticipantCount();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!scores.has(player.getUniqueId())) {
+                continue;
+            }
+            int rank = getPlayerRank(player.getUniqueId());
+            if (rank <= 0) {
+                continue;
+            }
+            Texte.send(player, EndLines.halftime(template, participants, rank, one, many));
+            playSound(player, "halftime");
         }
     }
 

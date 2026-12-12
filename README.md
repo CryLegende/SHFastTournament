@@ -26,6 +26,10 @@ Le classement du podium est envoyé à tout le monde. Ensuite, chaque participan
 
 Le record est le meilleur score du joueur à **chaque tournoi** (une entrée de `tournaments`, pas un type : mineur de pierre et mineur de fer comptent des choses différentes). Il est gardé dans `records.yml` de ce serveur (uuid, id du tournoi en minuscules, points arrondis) et écrit après chaque fin de tournoi. Un score qui s'affiche comme le record n'est pas un nouveau record. Avec SHNetwork, c'est le meneur qui conclut : les records ne sont pas gardés et la ligne de record n'est pas envoyée (la place en phrase l'est). Les textes sont `personal-place`, `record-new`, `record-first` et `record-current` de `messages.yml` ; un texte vide supprime la ligne.
 
+## Mi-temps
+
+À la moitié du tournoi (`settings.halftime.at`, en % de la durée, 50 par défaut), chaque participant connecté reçoit, à lui seul, une ligne : le nombre de participants et sa place (« Mi-temps ! 12 participants en lice, vous êtes 3e. »). Les joueurs qui n'ont pas encore marqué n'en reçoivent pas. Jamais un score, un écart ou les points du premier : la quantité à faire pour monter reste inconnue. `settings.halftime.enabled: false` coupe le message, le texte est `halftime` de `messages.yml` (vide = aucune ligne) et le son `settings.sounds.halftime`. Avec SHNetwork, chaque serveur l'envoie à ses joueurs avec la place et le nombre du réseau entier. Un serveur qui rejoint un tournoi après sa mi-temps ne l'envoie pas.
+
 ## Logs
 
 Chaque récompense donnée en fin de tournoi est écrite dans SHLogs, dans le fichier `recompenses` : une ligne par joueur, avec le tournoi, la place et la récompense. Le fichier, le texte de la ligne et le texte de chaque récompense se règlent dans `settings.log`. Sans SHLogs, la ligne est écrite dans la console.

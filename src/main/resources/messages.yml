@@ -39,6 +39,11 @@ tournament-join:
 - '&f  ➥ &7%description%'
 - '&f  ➥ &7Temps restant: &f%time-left% &8| &7Participants: &f%participants%'
 - ''
+# Mi-temps, envoyée aux seuls participants (settings.halftime dans config.yml). Variables : %participants%
+# (« 12 participants »), %place% (« 3e »). Jamais de points. Vide = aucun message.
+halftime: '&7&l« &e&lSH &8&l» &7Mi-temps ! &e%participants% &7en lice, vous êtes &e%place%&7.'
+halftime-participant-one: '%count% participant'
+halftime-participant-many: '%count% participants'
 results: '&f • &7(&e#%place%&7) &e%player% &7- %points% %points-name%'
 # Fin du tournoi, après le classement. Pour un joueur connecté hors du podium qui reçoit une récompense : sa place.
 # Variables : %place% (4e), %points%, %points-name%. Vide = aucune ligne.

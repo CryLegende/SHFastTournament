@@ -25,6 +25,19 @@ final class EndLines {
         return String.format(Locale.ROOT, "%,d", value).replace(',', ' ');
     }
 
+    /**
+     * Ligne de mi-temps d'un participant : le nombre de participants et sa place, jamais un score ni un écart.
+     * %participants% = « 12 participants » (ou « 1 participant »), %place% = « 3e ».
+     *
+     * @param one  texte pour un seul participant, %count% = le nombre ; @param many texte pour plusieurs
+     */
+    static String halftime(String template, int participants, int place, String one, String many) {
+        String count = (participants == 1 ? one : many).replace("%count%", String.valueOf(participants));
+        return template
+            .replace("%participants%", count)
+            .replace("%place%", ordinal(place));
+    }
+
     /** « Vous finissez 4e avec 1 240 points. » : %place%, %points%, %points-name%. */
     static String place(String template, int place, long points, String pointsName) {
         return template
