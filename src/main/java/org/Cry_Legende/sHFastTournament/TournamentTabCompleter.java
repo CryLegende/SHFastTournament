@@ -22,7 +22,7 @@ public class TournamentTabCompleter implements TabCompleter {
         // Premier argument : sous-commandes
         if (args.length == 1) {
             String partial = args[0].toLowerCase();
-            // Seulement les sous-commandes permises ; l'importation des victoires ne sert qu'avec SHNetwork
+            // Seulement les sous-commandes permises 
             StringUtil.copyPartialMatches(partial, TournamentCommand.allowed(sender), completions);
         }
         // Deuxième argument pour "start" : IDs des tournois disponibles

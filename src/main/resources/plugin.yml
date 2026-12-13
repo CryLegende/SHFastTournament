@@ -4,20 +4,13 @@ main: org.Cry_Legende.sHFastTournament.SHFastTournament
 api-version: '1.21'
 author: Cry_Legende
 description: Mini-tournois automatiques (minage, pêche, combat…) à intervalle aléatoire, avec récompenses du top 3.
-# SHNetwork est facultatif : sans lui, chaque serveur lance ses propres tournois.
 softdepend:
   - SHLogs
-  - SHNetwork
   - PlaceholderAPI
-# Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
-# Seul le mode réseau (points, classement et victoires en MariaDB) s'en sert.
-libraries:
-  - com.zaxxer:HikariCP:5.1.0
-  - org.mariadb.jdbc:mariadb-java-client:3.4.1
 
 commands:
   shfasttournament:
-    description: Administration des mini tournois (start, stop, info, status, custom, import, reload).
+    description: Administration des mini tournois (start, stop, info, status, custom, reload).
     usage: /shfasttournament <start|stop|info|status|custom|reload>
     aliases: [tournament]
 
@@ -31,7 +24,6 @@ permissions:
       shfasttournament.admin.info: true
       shfasttournament.admin.status: true
       shfasttournament.admin.custom: true
-      shfasttournament.admin.import: true
       shfasttournament.admin.reload: true
   shfasttournament.admin.start:
     description: /shfasttournament start <id> [force]
@@ -47,9 +39,6 @@ permissions:
     default: op
   shfasttournament.admin.custom:
     description: /shfasttournament custom <id> <joueur>
-    default: op
-  shfasttournament.admin.import:
-    description: /shfasttournament import (avec SHNetwork)
     default: op
   shfasttournament.admin.reload:
     description: /shfasttournament reload

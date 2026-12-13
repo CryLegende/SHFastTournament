@@ -2,8 +2,6 @@ package org.Cry_Legende.sHFastTournament;
 
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
-import org.Cry_Legende.sHFastTournament.network.TournamentDatabase;
-import org.Cry_Legende.sHFastTournament.network.TournamentDatabase.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.block.Block;
@@ -18,18 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ActiveTournament extends BukkitRunnable {
 
-    /** Tournoi partagé entre serveurs (SHNetwork) : c'est le meneur qui conclut, pas ce serveur. */
-    interface NetworkRun {
-
-        /** Appelé chaque seconde une fois l'heure de fin passée, tant que l'annonce du meneur n'est pas arrivée. */
-        void timeUp(ActiveTournament tournament);
-    }
-
     private final Tournament tournament;
     // Alimenté depuis le thread de chaque monde (mort d'un mob, dégâts, ramassage), d'où une collection concurrente
     private final ScoreBook scores;
-    // Nul pour un tournoi local à ce serveur
-    private final NetworkRun network;
     // BossBar personnalisée pour chaque joueur, avec l'objet Player auquel elle est montrée (une reconnexion en crée un autre)
     private final Map<UUID, Bar> playerBossBars = new ConcurrentHashMap<>();
     private final Kind kind;
@@ -42,7 +31,7 @@ public class ActiveTournament extends BukkitRunnable {
     private volatile Map<UUID, Integer> rankCache = new HashMap<>();
     private volatile boolean ranksDirty = false;
     private volatile boolean closed = false;
-    // Mi-temps : le message de position part une seule fois (déjà fait pour un serveur qui rejoint après la mi-temps)
+    // Mi-temps : le message de position part une seule fois
     private volatile boolean halftimeDone = false;
     // Blocs posés pendant le tournoi : les casser ne rapporte rien (boucle pose/casse, minerai au Toucher de soie)
     private final Set<BlockKey> placedBlocks = ConcurrentHashMap.newKeySet();
@@ -70,28 +59,16 @@ public class ActiveTournament extends BukkitRunnable {
         }
     }
 
-    /** Tournoi local : démarre maintenant, points gardés sur ce serveur. */
+    /** Tournoi : démarre maintenant, points gardés sur ce serveur. */
     public ActiveTournament(Tournament tournament) {
-        this(tournament, new LocalScoreBook(), null, System.currentTimeMillis(), tournament.getTime() * 60L * 1000L, true);
-    }
-
-    /**
-     * @param network  non nul pour un tournoi partagé
-     * @param announce vrai pour annoncer le début (son et messages) ; faux quand ce serveur rejoint un tournoi déjà commencé
-     */
-    ActiveTournament(Tournament tournament, ScoreBook scores, NetworkRun network, long startTime, long durationMillis, boolean announce) {
         this.tournament = tournament;
         this.kind = tournament.kind();
-        this.scores = scores;
-        this.network = network;
-        this.startTime = startTime;
-        this.endTime = startTime + durationMillis;
-        scores.onChange(() -> ranksDirty = true);
-        this.halftimeDone = !halftimeEnabled() || (!announce && System.currentTimeMillis() >= halftimeMoment());
+        this.scores = new LocalScoreBook();
+        this.startTime = System.currentTimeMillis();
+        this.endTime = startTime + tournament.getTime() * 60L * 1000L;
+        this.halftimeDone = !halftimeEnabled();
         this.gains = tournament.isPlaceholder() ? new PlaceholderGains() : null;
-        if (announce) {
-            announceStart();
-        }
+        announceStart();
         runCommands(tournament.getStartCommands(), "début");
         // Valeurs de départ des joueurs déjà connectés : leurs gains comptent dès maintenant
         pollPlaceholder();
@@ -227,7 +204,7 @@ public class ActiveTournament extends BukkitRunnable {
             String key;
             if (tier == null) {
                 key = "tournament-end-others";
-            } else if (TournamentDatabase.NO_TIER.equals(tier) || config.getStringList("settings.rewards." + tier).isEmpty()) {
+            } else if (Ranking.NO_TIER.equals(tier) || config.getStringList("settings.rewards." + tier).isEmpty()) {
                 key = "tournament-end-participant";
             } else {
                 key = "top1".equals(tier) ? "tournament-end-first" : "tournament-end-reward";
@@ -273,10 +250,8 @@ public class ActiveTournament extends BukkitRunnable {
         addScore(player.getUniqueId(), player.getName(), amount);
     }
 
-    /** Ajoute des points à un joueur, connecté sur ce serveur ou sur un autre. */
+    /** Ajoute des points à un joueur. */
     void addScore(UUID uuid, String name, double amount) {
-        // Tournoi partagé : un point marqué après l'heure de fin n'est compté nulle part, tous les serveurs s'arrêtent à la même heure
-        if (network != null && System.currentTimeMillis() >= endTime) return;
         scores.add(uuid, name, amount);
         ranksDirty = true;
     }
@@ -473,11 +448,7 @@ public class ActiveTournament extends BukkitRunnable {
     public void run() {
         pollPlaceholder();
         int remainingSeconds = getRemainingSeconds();
-        if (remainingSeconds <= 0 && network != null) {
-            // Tournoi partagé : le meneur conclut et annonce la fin à tous les serveurs, celui-ci attend son annonce
-            network.timeUp(this);
-            if (closed) return;
-        } else if (remainingSeconds <= 0) {
+        if (remainingSeconds <= 0) {
             // Arrêtée avant la conclusion : une erreur pendant les récompenses ne doit pas relancer le tirage chaque seconde
             cancel();
             try {
@@ -621,7 +592,7 @@ public class ActiveTournament extends BukkitRunnable {
 
     /**
      * Garde le score de chaque participant (connecté ou non) comme record à ce tournoi s'il bat le précédent, et rend ce que
-     * chacun a obtenu. Les records restent à ce serveur : avec SHNetwork, c'est le meneur qui conclut et rien n'est gardé ici.
+     * chacun a obtenu. Les records restent à ce serveur.
      */
     private Map<UUID, RecordBook.Outcome> saveRecords(List<Entry<UUID, Double>> ranking) {
         RecordBook book = SHFastTournament.getInstance().getRecordBook();
@@ -662,64 +633,6 @@ public class ActiveTournament extends BukkitRunnable {
                 if (!line.isEmpty()) {
                     Texte.send(player, line);
                 }
-            }
-        }
-    }
-
-    /**
-     * Tournoi partagé : annonce la fin telle que le meneur l'a publiée (classement complet, du premier au dernier).
-     * Mêmes textes et même ordre que la fin d'un tournoi local ; les récompenses sont données par le meneur.
-     */
-    void showEnd(List<Result> ranking) {
-        // Supprimer toutes les bossbars individuelles
-        hideAllBossBars();
-
-        Map<UUID, String> tiers = new HashMap<>();
-        for (Result entry : ranking) {
-            tiers.put(entry.uuid(), entry.tier() == null ? TournamentDatabase.NO_TIER : entry.tier());
-        }
-        playEndSounds(tiers);
-        if (ranking.isEmpty()) {
-            Texte.broadcast(Messages.get("no-winner", "Personne n'a participé à ce tournoi"));
-            return;
-        }
-        StringBuilder resultsBuilder = new StringBuilder();
-        for (int i = 0; i < Math.min(3, ranking.size()); i++) {
-            Result entry = ranking.get(i);
-            int scoreDisplay = (int) Math.round(entry.score());
-            String resultLine = Messages.get("results", "&7(&e#%place%&7) &e%player% &7- %points% %points-name%");
-            resultLine = resultLine.replace("%place%", String.valueOf(entry.place()))
-                .replace("%player%", entry.name())
-                .replace("%points%", String.valueOf(scoreDisplay))
-                .replace("%points-name%", tournament.getPointsName());
-            resultsBuilder.append(resultLine).append("\n");
-        }
-        String resultsStr = resultsBuilder.toString();
-        for (String line : Messages.getList("tournament-end")) {
-            String msg = line.replace("%event-name%", tournament.getDisplayName())
-                .replace("%results%", resultsStr);
-            Texte.broadcast(msg);
-        }
-        // Message personnel pour les joueurs hors top3 qui reçoivent une récompense
-        Set<UUID> participants = new HashSet<>();
-        for (Result entry : ranking) {
-            participants.add(entry.uuid());
-            if (entry.place() <= 3 || !"participation".equals(entry.tier())) {
-                continue;
-            }
-            Player player = Bukkit.getPlayer(entry.uuid());
-            if (player == null) {
-                continue;
-            }
-            String placeTemplate = Messages.get("personal-place");
-            if (!placeTemplate.isBlank()) {
-                Texte.send(player, EndLines.place(placeTemplate, entry.place(), Math.round(entry.score()), tournament.getPointsName()));
-            }
-        }
-        String noParticipation = Messages.get("no-participation", "Vous n'avez pas participé à ce mini tournoi");
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!participants.contains(player.getUniqueId())) {
-                Texte.send(player, noParticipation);
             }
         }
     }
@@ -788,7 +701,7 @@ public class ActiveTournament extends BukkitRunnable {
         logReward(tournament, config, playerName, rank);
     }
 
-    /** Écrit dans SHLogs la récompense d'un joueur de ce tournoi (aussi utilisé par le meneur d'un tournoi partagé). */
+    /** Écrit dans SHLogs la récompense d'un joueur de ce tournoi. */
     static void logReward(Tournament tournament, FileConfiguration config, String playerName, int rank) {
         String tier = rank <= 3 ? "top" + rank : "participation";
         String file = config.getString("settings.log.file", "recompenses");

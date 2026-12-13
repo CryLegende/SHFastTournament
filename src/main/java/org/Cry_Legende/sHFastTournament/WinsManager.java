@@ -47,19 +47,6 @@ public class WinsManager {
         writer.execute(this::save);
     }
 
-    /** Copie de toutes les victoires enregistrées (uuid -> total), pour l'importation en base du réseau. */
-    public synchronized Map<UUID, Integer> snapshot() {
-        Map<UUID, Integer> out = new LinkedHashMap<>();
-        for (String key : config.getKeys(false)) {
-            try {
-                out.put(UUID.fromString(key), config.getInt(key, 0));
-            } catch (IllegalArgumentException ignored) {
-                // clé qui n'est pas un uuid : ignorée
-            }
-        }
-        return out;
-    }
-
     /** Écrit wins.yml s'il a changé depuis la dernière écriture. À appeler aussi à l'arrêt du plugin. */
     void save() {
         synchronized (writeLock) {

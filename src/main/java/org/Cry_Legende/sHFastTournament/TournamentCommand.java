@@ -12,19 +12,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** /shfasttournament (alias /tournament) : start, stop, info, status, custom, import (avec SHNetwork) et reload. */
+/** /shfasttournament (alias /tournament) : start, stop, info, status, custom et reload. */
 public class TournamentCommand implements CommandExecutor {
 
     /** Sous-commandes dans l'ordre d'affichage ; chacune demande {@code shfasttournament.admin.<nom>}. */
-    static final List<String> SUBS = List.of("start", "stop", "info", "status", "custom", "import", "reload");
+    static final List<String> SUBS = List.of("start", "stop", "info", "status", "custom", "reload");
     static final String PERMISSION_PREFIX = "shfasttournament.admin.";
 
-    /** Sous-commandes que l'expéditeur peut utiliser ; l'importation n'est proposée qu'avec SHNetwork. */
+    /** Sous-commandes que l'expéditeur peut utiliser. */
     static List<String> allowed(CommandSender sender) {
-        boolean network = SHFastTournament.getInstance().network() != null;
         List<String> names = new ArrayList<>();
         for (String sub : SUBS) {
-            if (sender.hasPermission(PERMISSION_PREFIX + sub) && (network || !sub.equals("import"))) {
+            if (sender.hasPermission(PERMISSION_PREFIX + sub)) {
                 names.add(sub);
             }
         }
@@ -34,21 +33,16 @@ public class TournamentCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         List<String> allowed = allowed(sender);
-        // Sans réseau, l'importation reste répondue (import-unavailable) à qui a le droit de la demander
-        boolean importAsked = args.length > 0 && args[0].equalsIgnoreCase("import") && sender.hasPermission(PERMISSION_PREFIX + "import");
-        if (allowed.isEmpty() && !importAsked) {
+        if (allowed.isEmpty()) {
             sender.sendMessage(colorize(Messages.get("no-perm", "&cVous n'avez pas la permission d'utiliser cette commande.")));
             return true;
         }
 
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
-        if (!allowed.contains(sub) && !importAsked) {
+        if (!allowed.contains(sub)) {
             sender.sendMessage(message("usage", "&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament <%subs%>&7.", "%subs%", String.join("|", allowed)));
             return true;
         }
-
-        // Non nul avec SHNetwork : un seul tournoi pour tout le réseau, quel que soit le serveur où la commande est tapée
-        NetworkTournaments network = SHFastTournament.getInstance().network();
 
         switch (sub) {
             case "reload":
@@ -70,11 +64,6 @@ public class TournamentCommand implements CommandExecutor {
                     sender.sendMessage(message("not-an-id", "&7&l« &c&lSH &8&l» &7Le tournoi d'id &c%event-id%&7 n'existe pas.", "%event-id%", id));
                     return true;
                 }
-                if (network != null) {
-                    boolean force = args.length >= 3 && args[2].equalsIgnoreCase("force");
-                    network.start(tournament, force, outcome -> sender.sendMessage(startMessage(outcome, tournament)));
-                    return true;
-                }
                 // Si un tournoi est déjà actif
                 if (SHFastTournament.getInstance().getTournamentManager().getActiveTournament() != null) {
                     if (args.length >= 3 && args[2].equalsIgnoreCase("force")) {
@@ -91,10 +80,6 @@ public class TournamentCommand implements CommandExecutor {
                 sender.sendMessage(message("start-success", "&7&l« &a&lSH &8&l» &7Le tournoi &a%event-name%&7 a commencé.", "%event-name%", tournament.getDisplayName()));
                 break;
             case "stop":
-                if (network != null) {
-                    network.stop(outcome -> sender.sendMessage(stopMessage(outcome)));
-                    return true;
-                }
                 ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
                 if (active == null) {
                     sender.sendMessage(message("stop-fail", "&7&l« &c&lSH &8&l» &7Aucun tournoi n'est en cours."));
@@ -131,19 +116,6 @@ public class TournamentCommand implements CommandExecutor {
                 if (!customId.equalsIgnoreCase(currentTournament.getObjective())) {
                     return true;
                 }
-                if (network != null) {
-                    // Le joueur peut être sur un autre serveur : ses points sont comptés ici et rejoignent le total du réseau
-                    NetworkTournaments.Target found = network.findTarget(playerName);
-                    if (found == null) {
-                        sender.sendMessage(message("custom-offline", "&7&l« &c&lSH &8&l» &7Le joueur &c%player%&7 n'est pas en ligne.", "%player%", playerName));
-                        return true;
-                    }
-                    activeCustom.addScore(found.uuid(), found.name(), 1);
-                    if (sender instanceof org.bukkit.entity.Player) {
-                        sender.sendMessage(message("custom-point-added", "&7&l« &a&lSH &8&l» &7Un point a été ajouté pour &a%player%&7.", "%player%", found.name()));
-                    }
-                    break;
-                }
                 var target = org.bukkit.Bukkit.getPlayerExact(playerName);
                 if (target == null) {
                     sender.sendMessage(message("custom-offline", "&7&l« &c&lSH &8&l» &7Le joueur &c%player%&7 n'est pas en ligne.", "%player%", playerName));
@@ -157,21 +129,6 @@ public class TournamentCommand implements CommandExecutor {
                 break;
             case "status":
                 sendTournamentStatus(sender);
-                break;
-            case "import":
-                // Reprend les victoires de wins.yml dans la base du réseau
-                if (network == null) {
-                    sender.sendMessage(message("import-unavailable", "&7&l« &6&lSH &8&l» &7L'importation ne sert qu'&6avec SHNetwork&7 : ce serveur compte les victoires dans wins.yml."));
-                    return true;
-                }
-                network.importWins(SHFastTournament.getInstance().getWinsManager().snapshot(), counts -> {
-                    if (counts == null) {
-                        sender.sendMessage(message("import-error", "&7&l« &c&lSH &8&l» &7Importation &céchouée&7 : base injoignable, voir la console."));
-                    } else {
-                        sender.sendMessage(message("import-success", "&7&l« &a&lSH &8&l» &a%imported%&7 joueurs importés dans la base du réseau (&a%present%&7 déjà présents).",
-                            "%imported%", String.valueOf(counts[0]), "%present%", String.valueOf(counts[1])));
-                    }
-                });
                 break;
             default:
                 sender.sendMessage(message("usage", "&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament <%subs%>&7.", "%subs%", String.join("|", allowed)));
@@ -193,7 +150,7 @@ public class TournamentCommand implements CommandExecutor {
 
         String leaderName = Messages.get("status-no-leader", "Aucun");
         String leaderPoints = "0";
-        // Même ordre que le podium : à égalité, l'ordre alphabétique des pseudos (un participant d'un autre serveur a son pseudo de la base)
+        // Même ordre que le podium : à égalité, l'ordre alphabétique des pseudos
         Map.Entry<UUID, Double> topEntry = active.leader();
         if (topEntry != null) {
             leaderName = active.nameOf(topEntry.getKey());
@@ -214,29 +171,6 @@ public class TournamentCommand implements CommandExecutor {
                 .replace("%leader-points%", leaderPoints);
             sender.sendMessage(colorize(msg));
         }
-    }
-
-    /** Réponse de /shfasttournament start avec SHNetwork : mêmes textes qu'un serveur seul. */
-    private Component startMessage(NetworkTournaments.Outcome outcome, Tournament tournament) {
-        return switch (outcome) {
-            case FORCED -> message("start-forced", "&7&l« &e&lSH &8&l» &7Le tournoi en cours a été arrêté par la commande &eforce&7.");
-            case STARTED -> message("start-success", "&7&l« &a&lSH &8&l» &7Le tournoi &a%event-name%&7 a commencé.", "%event-name%", tournament.getDisplayName());
-            case ALREADY_RUNNING -> message("already-playing", "&7&l« &c&lSH &8&l» &7Un tournoi est déjà en cours. Utilisez &c/shfasttournament start %event-id% force&7 pour forcer son démarrage.", "%event-id%", tournament.getId());
-            default -> networkError();
-        };
-    }
-
-    /** Réponse de /shfasttournament stop avec SHNetwork : mêmes textes qu'un serveur seul. */
-    private Component stopMessage(NetworkTournaments.Outcome outcome) {
-        return switch (outcome) {
-            case STOPPED -> message("stop-success", "&7&l« &a&lSH &8&l» &7Le mini tournoi en cours a été arrêté.");
-            case NONE -> message("stop-fail", "&7&l« &c&lSH &8&l» &7Aucun tournoi n'est en cours.");
-            default -> networkError();
-        };
-    }
-
-    private Component networkError() {
-        return message("network-error", "&7&l« &c&lSH &8&l» &7La base du réseau ne répond pas : &cdemande annulée&7, voir la console.");
     }
 
     private String formatTime(int seconds) {

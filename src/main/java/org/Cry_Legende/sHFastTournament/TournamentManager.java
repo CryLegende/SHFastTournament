@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 
 public class TournamentManager {
 
-    // Remplacé en place par /shfasttournament reload (NetworkTournaments garde une référence à ce gestionnaire)
+    // Remplacé en place par /shfasttournament reload
     private final Map<String, Tournament> tournaments = new ConcurrentHashMap<>();
     private volatile ActiveTournament activeTournament = null;
     private BukkitRunnable autoSchedulerTask;

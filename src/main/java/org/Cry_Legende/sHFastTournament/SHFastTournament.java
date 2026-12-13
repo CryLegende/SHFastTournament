@@ -1,8 +1,5 @@
 package org.Cry_Legende.sHFastTournament;
 
-import org.Cry_Legende.sHFastTournament.network.NetBus;
-import org.Cry_Legende.sHFastTournament.network.ShNetworkBus;
-import org.Cry_Legende.sHFastTournament.network.TournamentDatabase;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -31,8 +28,6 @@ public class SHFastTournament extends JavaPlugin {
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
     private RecordBook recordBook;
-    // Non nul seulement avec SHNetwork : un seul tournoi pour tout le réseau, points et victoires en base
-    private volatile NetworkTournaments network;
 
     @Override
     public void onEnable() {
@@ -52,11 +47,7 @@ public class SHFastTournament extends JavaPlugin {
 
         tournamentManager = new TournamentManager();
         tournamentManager.loadTournaments();
-        enableNetwork();
-        // Avec SHNetwork, seul le meneur lance des tournois automatiques
-        if (network == null) {
-            tournamentManager.startAutoScheduler();
-        }
+        tournamentManager.startAutoScheduler();
 
         PluginCommand command = getCommand("shfasttournament");
         if (command != null) {
@@ -81,16 +72,12 @@ public class SHFastTournament extends JavaPlugin {
         if (winsManager != null) {
             winsManager.save();
         }
-        if (network != null) {
-            network.disable();
-        }
     }
 
     /**
      * Relit config.yml et messages.yml. Les deux fichiers sont lus avant de remplacer quoi que ce soit : si l'un est
      * invalide, l'ancienne configuration reste active. Les définitions de tournois sont remplacées dans le gestionnaire
-     * existant ; un tournoi en cours finit avec les anciennes. wins.yml et la base ne sont pas touchés ; la section
-     * reseau n'est lue qu'au démarrage.
+     * existant ; un tournoi en cours finit avec les anciennes. wins.yml n'est pas touché.
      *
      * @return null si tout est rechargé, sinon le fichier et l'erreur
      */
@@ -111,43 +98,6 @@ public class SHFastTournament extends JavaPlugin {
         Messages.apply(loadedMessages);
         tournamentManager.loadTournaments();
         return null;
-    }
-
-    /**
-     * Passe en mode réseau si SHNetwork est installé et 'reseau.actif' est vrai. Les classes qui touchent à SHNetwork
-     * ne sont résolues qu'ici : sans lui, rien n'est chargé et le plugin garde son fonctionnement d'origine.
-     */
-    private void enableNetwork() {
-        FileConfiguration config = getConfig();
-        if (!config.getBoolean("reseau.actif", true)) return;
-        if (!getServer().getPluginManager().isPluginEnabled("SHNetwork")) return;
-        String url = config.getString("reseau.base-de-donnees.url");
-        if (url == null || url.isBlank()) {
-            getLogger().warning("SHNetwork présent mais 'reseau.base-de-donnees' manque dans config.yml : tournois locaux à ce serveur.");
-            return;
-        }
-        TournamentDatabase db = null;
-        NetworkTournaments games = null;
-        try {
-            NetBus bus = ShNetworkBus.open();
-            db = TournamentDatabase.connect(
-                url,
-                config.getString("reseau.base-de-donnees.utilisateur"),
-                config.getString("reseau.base-de-donnees.mot-de-passe"),
-                Math.max(250, config.getInt("reseau.base-de-donnees.delai-ms", 3000)));
-            games = new NetworkTournaments(this, tournamentManager, bus, db, config.getString("reseau.canal", "fasttournament"));
-            games.enable();
-            network = games;
-            getLogger().info("SHNetwork détecté : un seul tournoi pour tout le réseau, points et victoires en base.");
-        } catch (RuntimeException | LinkageError e) {
-            network = null;
-            if (games != null) {
-                games.disable();
-            } else if (db != null) {
-                db.close();
-            }
-            getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable, tournois locaux à ce serveur : " + e);
-        }
     }
 
     /**
@@ -226,15 +176,9 @@ public class SHFastTournament extends JavaPlugin {
         return recordBook;
     }
 
-    /** Victoires d'un joueur : celles du réseau (base) avec SHNetwork, wins.yml sinon. */
+    /** Victoires d'un joueur, d'après wins.yml. */
     public int getWins(UUID uuid) {
-        NetworkTournaments net = network;
-        return net != null ? net.wins(uuid) : winsManager.getWins(uuid);
-    }
-
-    /** Le tournoi partagé du réseau, ou null sur un serveur seul. */
-    NetworkTournaments network() {
-        return network;
+        return winsManager.getWins(uuid);
     }
 
     public static SHFastTournament getInstance() {

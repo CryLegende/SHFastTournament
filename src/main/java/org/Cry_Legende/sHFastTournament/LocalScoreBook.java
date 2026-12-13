@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Points gardés en mémoire sur ce serveur seul : le fonctionnement sans SHNetwork. */
+/** Points gardés en mémoire sur ce serveur. */
 final class LocalScoreBook implements ScoreBook {
 
     private final Map<UUID, Double> scores = new ConcurrentHashMap<>();

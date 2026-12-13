@@ -28,8 +28,4 @@ interface ScoreBook {
     default String nameOf(UUID uuid) {
         return null;
     }
-
-    /** Appelé quand les points changent sans passer par {@link #add} (lecture de la base, en mode réseau). */
-    default void onChange(Runnable listener) {
-    }
 }

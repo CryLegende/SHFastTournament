@@ -4,8 +4,6 @@
 #
 # Plugin : mini-tournois automatiques (minage, pêche, combat...) lancés à
 # intervalle aléatoire, avec récompenses pour le top 3 et la participation.
-# Avec SHNetwork, un seul tournoi tourne pour tous les serveurs Opale (voir la
-# section 'reseau' plus bas).
 # Les messages sont dans 'messages.yml'. À la fin d'un tournoi, chaque participant connecté lit aussi une ligne sur son
 # record à ce tournoi (son meilleur score à chaque tournoi, gardé dans records.yml, wins.yml garde les victoires).
 #
@@ -15,19 +13,16 @@
 #   /shfasttournament info                  Liste les tournois activés.
 #   /shfasttournament status                Affiche le statut du tournoi en cours.
 #   /shfasttournament custom <id> <joueur>  Ajoute un point à un joueur dans un tournoi CUSTOM.
-#   /shfasttournament import                Avec SHNetwork : copie les victoires de wins.yml dans la base du réseau,
-#                                           sans toucher aux joueurs qui y ont déjà un total.
 #   /shfasttournament reload                Relit config.yml et messages.yml : réglages, récompenses, définitions des tournois.
 #                                           Un tournoi en cours finit avec ses anciennes définitions. Si un fichier est invalide,
-#                                           l'ancienne configuration reste active. wins.yml et la base ne sont pas touchés ;
-#                                           la section 'reseau' n'est lue qu'au démarrage.
+#                                           l'ancienne configuration reste active. wins.yml n'est pas touché.
 #   Sans argument, la commande affiche les sous-commandes que l'expéditeur a le droit d'utiliser. Elle marche depuis la console.
 #
 # Permissions :
 #   shfasttournament.admin           Toutes les commandes ci-dessus (par défaut : op).
-#   shfasttournament.admin.<start|stop|info|status|custom|import|reload>   Une commande chacune (par défaut : op).
+#   shfasttournament.admin.<start|stop|info|status|custom|reload>   Une commande chacune (par défaut : op).
 #
-# Placeholder : %shfasttournament_wins% = nombre de victoires du joueur (celles de tout le réseau avec SHNetwork).
+# Placeholder : %shfasttournament_wins% = nombre de victoires du joueur.
 #
 # ======================================================================== #
 
@@ -142,43 +137,6 @@ settings:
       top2: 3 diamants
       top3: 1 diamant
       participation: 5 lingots de fer
-
-# Tournoi unique pour tout le réseau Opale. Demande SHNetwork : sans lui, ou avec actif: false, chaque serveur
-# lance ses propres tournois (minimum-players et interval comptent alors ses seuls joueurs) et garde les
-# victoires dans wins.yml.
-# Tous les serveurs affichent le même tournoi à la même heure et comptent les actions de leurs joueurs. Les points
-# sont additionnés dans la base partagée : un joueur qui change de serveur garde son score. Un seul serveur, le
-# meneur, lance les tournois automatiques (minimum-players compte les joueurs de tout le réseau) et conclut :
-# classement, victoire, récompenses envoyées une seule fois par runFor, là où se trouve le joueur ou à sa prochaine
-# connexion. /shfasttournament start, stop, custom et status marchent depuis n'importe quel serveur.
-# Les sections 'settings' (récompenses comprises) et 'tournaments' doivent être les mêmes sur tous les serveurs.
-reseau:
-  actif: true
-  # Canal du bus SHNetwork où les serveurs s'annoncent le début, l'arrêt et la fin d'un tournoi
-  canal: fasttournament
-  # Intervalle, en millisecondes, entre deux envois des points à la base et deux relevés des points de tous les serveurs.
-  # C'est le retard maximal du classement affiché dans la boss bar, et les points qu'un arrêt brutal du serveur peut perdre.
-  synchro-ms: 1000
-  # Intervalle, en secondes, entre deux recherches d'un tournoi en cours quand ce serveur n'en suit aucun
-  # (message perdu, serveur qui vient de démarrer)
-  veille-secondes: 5
-  # Attente, en secondes, entre l'heure de fin et la conclusion par le meneur : chaque serveur envoie ses derniers points
-  delai-conclusion-secondes: 3
-  # Un tournoi resté sans conclusion plus longtemps que cela après son heure de fin (aucun meneur pendant ce temps)
-  # est abandonné, sans récompense
-  abandon-apres-minutes: 60
-  # Les points et le classement d'un tournoi terminé sont supprimés de la base après ce nombre de jours ; les victoires restent
-  conservation-jours: 14
-  # Durée, en secondes, pendant laquelle le nombre de victoires d'un joueur lu en base est gardé en mémoire
-  cache-victoires-secondes: 30
-  # Base partagée par tous les serveurs : tables fasttournament_runs, fasttournament_scores,
-  # fasttournament_results et fasttournament_wins (voir sql/schema.sql)
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: shfasttournament
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes
-    delai-ms: 3000
 
 # Tournois. La clé de chaque entrée est l'id utilisé par /shfasttournament start.
 #   enabled           Le tournoi peut être tiré au sort par le lancement automatique.
