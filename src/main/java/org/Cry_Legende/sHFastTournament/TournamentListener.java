@@ -180,8 +180,9 @@ public class TournamentListener implements Listener {
         String entityType = event.getEntity().getType().name();
         if (!tournament.acceptsObjective(entityType)) return;
         if (tournament.isBlacklisted(entityType)) return;
-        // Une pile WildStacker tuée d'un coup (Boucher, gros dégâts) compte chacune de ses créatures mortes
-        active.addScore(killer, StackKills.deaths(event.getEntity()));
+        // Une pile WildStacker tuée d'un coup (Boucher, gros dégâts) : 1 point, ou un par créature morte avec
+        // settings.kills.count-stacks
+        active.addScore(killer, plugin.countStacks() ? StackKills.deaths(event.getEntity()) : 1);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

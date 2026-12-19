@@ -69,6 +69,9 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 - **Tournois `MAKE_DAMAGE`** : avec `settings.damage.cap-to-health: true`, un coup compte au plus la vie qu'il reste à la cible
   avant lui, armure et absorption déduites (les points sont la vie réellement retirée). Une cible sans vie (cadre, wagonnet,
   bateau) ne rapporte rien. `false` compte les dégâts du coup, sans plafond.
+- **Tournois `KILL_ENTITY`** : un coup qui tue plusieurs créatures d'une pile WildStacker (Boucher, gros dégâts) rapporte
+  1 point. Avec `settings.kills.count-stacks: true`, il rapporte un point par créature morte. Les créatures tuées une à une
+  comptent toujours chacune.
 - **`ignore-plugin-breaks: true`** (par tournoi `BLOCK_BREAK` ou `CROPS_BREAK`) : seul le coup du joueur compte, pas les blocs
   qu'un autre plugin casse en plus (zone d'une houe, arbre abattu d'un coup). Le jeu émet exactement un `BlockBreakEvent` pour le
   coup d'un joueur ; un plugin qui casse d'autres blocs doit émettre un événement dérivé. SHEnchants le fait avec
@@ -97,7 +100,7 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 
 ## Dépendances
 
-- Optionnelles : `PlaceholderAPI` (tournois `PLACEHOLDER`, joueurs AFK), `SHLogs`, `WildStacker` (tournois `KILL_ENTITY` : une pile tuée d'un coup compte chacune de ses créatures, sinon chaque mort vaut 1)
+- Optionnelles : `PlaceholderAPI` (tournois `PLACEHOLDER`, joueurs AFK), `SHLogs`, `WildStacker` (tournois `KILL_ENTITY` avec `settings.kills.count-stacks: true` : une pile tuée d'un coup compte chacune de ses créatures ; par défaut, et sans WildStacker, un coup mortel vaut 1 point)
 
 ## Commandes
 

@@ -24,6 +24,7 @@ public class SHFastTournament extends JavaPlugin {
     private volatile FileConfiguration config;
     private volatile JumpSettings jumpSettings = JumpSettings.DEFAULT;
     private volatile boolean capDamageToHealth = true;
+    private volatile boolean countStacks = false;
     private volatile ActivePlayers activePlayers = new ActivePlayers("", 300, true, java.util.logging.Logger.getLogger("SHFastTournament"));
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
@@ -135,6 +136,7 @@ public class SHFastTournament extends JavaPlugin {
         config = loaded;
         jumpSettings = JumpSettings.from(loaded.getConfigurationSection("settings.jump"));
         capDamageToHealth = loaded.getBoolean("settings.damage.cap-to-health", true);
+        countStacks = loaded.getBoolean("settings.kills.count-stacks", false);
         activePlayers = ActivePlayers.from(loaded, getLogger());
     }
 
@@ -146,6 +148,11 @@ public class SHFastTournament extends JavaPlugin {
     /** settings.damage.cap-to-health, lu une fois par chargement de la config. */
     boolean capDamageToHealth() {
         return capDamageToHealth;
+    }
+
+    /** settings.kills.count-stacks, lu une fois par chargement de la config. */
+    boolean countStacks() {
+        return countStacks;
     }
 
     /** Les joueurs qui comptent pour settings.minimum-players. */

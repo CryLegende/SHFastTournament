@@ -52,6 +52,12 @@ settings:
     # vie réellement retirée. Faux = les dégâts du coup, sans plafond.
     cap-to-health: true
 
+  # Tournois KILL_ENTITY.
+  kills:
+    # Un coup qui tue plusieurs créatures d'une pile WildStacker (Boucher, gros dégâts) ne rapporte qu'un point. Vrai = un
+    # point par créature morte, comme si elles étaient tuées une à une. Les créatures tuées une à une comptent toujours chacune.
+    count-stacks: false
+
   # Délai en minutes avant le prochain tournoi automatique : un nombre ("3") ou une plage ("10-20").
   interval: 24-40
 
