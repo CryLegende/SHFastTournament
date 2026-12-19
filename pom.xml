@@ -6,7 +6,7 @@
 
     <groupId>org.Cry_Legende</groupId>
     <artifactId>SHFastTournament</artifactId>
-    <version>1.8.0</version>
+    <version>1.8.1</version>
     <packaging>jar</packaging>
 
     <name>SHFastTournament</name>
@@ -81,6 +81,10 @@
             <id>placeholderapi</id>
             <url>https://repo.extendedclip.com/content/repositories/placeholderapi/</url>
         </repository>
+        <repository>
+            <id>bg-repo</id>
+            <url>https://repo.bg-software.com/repository/api/</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -100,6 +104,13 @@
             <groupId>org.Cry_Legende</groupId>
             <artifactId>SHLogs</artifactId>
             <version>2.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- WildStacker : une pile tuée d'un coup compte chacune de ses créatures (KILL_ENTITY) -->
+        <dependency>
+            <groupId>com.bgsoftware</groupId>
+            <artifactId>WildStackerAPI</artifactId>
+            <version>2026.3</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

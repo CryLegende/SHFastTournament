@@ -7,6 +7,7 @@ description: Mini-tournois automatiques (minage, pêche, combat…) à intervall
 softdepend:
   - SHLogs
   - PlaceholderAPI
+  - WildStacker
 
 commands:
   shfasttournament:

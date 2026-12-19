@@ -97,7 +97,7 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 
 ## Dépendances
 
-- Optionnelles : `PlaceholderAPI` (tournois `PLACEHOLDER`, joueurs AFK), `SHLogs`
+- Optionnelles : `PlaceholderAPI` (tournois `PLACEHOLDER`, joueurs AFK), `SHLogs`, `WildStacker` (tournois `KILL_ENTITY` : une pile tuée d'un coup compte chacune de ses créatures, sinon chaque mort vaut 1)
 
 ## Commandes
 
