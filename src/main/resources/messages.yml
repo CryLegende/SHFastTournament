@@ -19,8 +19,8 @@ tournament-start:
 duration: '%minutes% min'
 # Règles du tournoi que le joueur ne devine pas : une ligne sous l'annonce du début, et à la connexion d'un joueur pendant le
 # tournoi. Chaque ligne ne part que si la règle s'applique au tournoi. Vide = aucune ligne.
-# Tournois avec ignore-plugin-breaks : true.
-note-plugin-breaks: '&7&l« &e&lSH &8&l» &7Les casses en plus des enchants ne comptent pas.'
+# Tournois avec ignore-plugin-breaks : true. Vide : le joueur n'a aucune ligne sur ce point (choix du 20/12 : la règle va de soi).
+note-plugin-breaks: ''
 # Tournois de pêche avec wait-multiplier. %speed% = par combien l'attente est divisée (2 pour 0,5).
 note-fishing-speed: '&7&l« &e&lSH &8&l» &7L''attente d''une touche est divisée par &e%speed% &7en tournoi.'
 # Tournois de dégâts quand settings.damage.cap-to-health est vrai.
