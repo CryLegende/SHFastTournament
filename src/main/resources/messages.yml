@@ -54,7 +54,9 @@ personal-place: '&7Vous finissez &e%place% &7avec &e%points% &7%points-name%.'
 record-new: '&6&lNouveau record ! &a%points% &7%points-name%, contre &a%record% &7avant.'
 record-first: '&7Premier passage sur ce tournoi, votre record est &a%points% &7%points-name%.'
 record-current: '&7Votre record est &a%record% &7%points-name%.'
-no-participation: '&7&l« &6&lSH &8&l» &7Vous n''avez pas participé à ce mini tournoi'
+# Une ligne de gain dans %shfasttournament_gains_<top1|top2|top3|participation>% (lore d'un menu). Les gains sont
+# ceux de settings.log.rewards de config.yml, séparés par des virgules. %gain% = un gain.
+gain-line: '&8&l ▪ &e%gain%'
 no-winner: '&7&l« &c&lSH &8&l» &fPersonne n''a participé à ce tournoi'
 # Message de l'action bar. Vide = désactivé. Variables : %points% %points-name% %time%
 actionbar: ''

@@ -48,6 +48,15 @@ public class PlaceholderHook extends PlaceholderExpansion {
         if ("wins".equals(identifier)) {
             return String.valueOf(plugin.getWins(player.getUniqueId()));
         }
+        // %shfasttournament_threshold% : part des points du 3e à atteindre pour la récompense de participation, en %
+        if ("threshold".equals(identifier)) {
+            return String.valueOf(Math.round(SHFastTournament.participationThreshold() * 100));
+        }
+        // %shfasttournament_gains_top1% (top2, top3, participation) : une ligne par gain, pour le lore d'un menu
+        if (identifier.startsWith("gains_")) {
+            String reward = plugin.getConfig().getString("settings.log.rewards." + identifier.substring("gains_".length()));
+            return reward == null ? "" : GainLines.of(reward, Messages.get("gain-line", "&8&l ▪ &e%gain%"));
+        }
         return null;
     }
 }

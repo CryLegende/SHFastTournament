@@ -24,6 +24,16 @@ Chaque serveur lance ses tournois, compte les points en mémoire et garde les vi
 
 Le classement du podium est envoyé à tout le monde. Ensuite, chaque participant connecté lit une ligne sur son **record à ce tournoi** : « Nouveau record ! 1 240 bloc(s) miné(s), contre 1 100 avant. », « Votre record est 1 510 bloc(s) miné(s). », ou à son premier passage « Premier passage sur ce tournoi, votre record est 240 bloc(s) miné(s). ». Un joueur hors du podium qui reçoit la récompense de participation lit avant « Vous finissez 4e avec 1 240 bloc(s) miné(s). ».
 
+Un joueur qui n'a pas joué ne reçoit aucune ligne personnelle.
+
+## Placeholders
+
+| Placeholder | Valeur |
+|---|---|
+| `%shfasttournament_wins%` | victoires du joueur |
+| `%shfasttournament_gains_top1%` (`top2`, `top3`, `participation`) | les gains de `settings.log.rewards`, une ligne par gain (séparés par des virgules, forme `gain-line` de `messages.yml`), pour le lore d'un menu |
+| `%shfasttournament_threshold%` | part des points du 3e à atteindre pour la récompense de participation, en % |
+
 Le record est le meilleur score du joueur à **chaque tournoi** (une entrée de `tournaments`, pas un type : mineur de pierre et mineur de fer comptent des choses différentes). Il est gardé dans `records.yml` de ce serveur (uuid, id du tournoi en minuscules, points arrondis) et écrit après chaque fin de tournoi. Un score qui s'affiche comme le record n'est pas un nouveau record. Les textes sont `personal-place`, `record-new`, `record-first` et `record-current` de `messages.yml` ; un texte vide supprime la ligne.
 
 ## Gagnant absent, tournoi en attente

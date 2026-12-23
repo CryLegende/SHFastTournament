@@ -150,7 +150,8 @@ settings:
     format: "%player% -> reçoit la récompense du tournoi %tournament% (place %place% : %reward%)"
     # Le même pour un joueur absent, dont la récompense attend sa connexion (rewards.offline-command).
     format-offline: "%player% -> absent, récompense du tournoi %tournament% en attente de sa connexion (place %place% : %reward%)"
-    # Texte de %reward% pour chaque place. À tenir à jour avec les commandes de 'rewards'.
+    # Texte de %reward% pour chaque place. À tenir à jour avec les commandes de 'rewards' : la page /event le montre aussi
+    # aux joueurs, un gain par virgule (%shfasttournament_gains_top1%, gain-line de messages.yml).
     rewards:
       top1: 5 diamants
       top2: 3 diamants

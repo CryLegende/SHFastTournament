@@ -581,12 +581,6 @@ public class ActiveTournament extends BukkitRunnable {
         }
         processRewards(ranking);
         sendPersonalLines(ranking, threshold, saveRecords(ranking));
-        String noParticipation = Messages.get("no-participation", "Vous n'avez pas participé à ce mini tournoi");
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!scores.has(player.getUniqueId())) {
-                Texte.send(player, noParticipation);
-            }
-        }
         SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
     }
 
