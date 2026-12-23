@@ -8,8 +8,9 @@
 # record à ce tournoi (son meilleur score à chaque tournoi, gardé dans records.yml, wins.yml garde les victoires).
 #
 # Commandes (/shfasttournament, alias /tournament) :
-#   /shfasttournament start <id> [force]    Démarre un tournoi ('force' arrête celui en cours).
-#   /shfasttournament stop                  Arrête le tournoi en cours.
+#   /shfasttournament start <id> [force|queue]  Démarre un tournoi. Si un autre tourne : 'force' l'arrête, 'queue' attend sa fin
+#                                           (plus settings.queue-delay secondes) et passe avant tout tournoi automatique.
+#   /shfasttournament stop                  Arrête le tournoi en cours. Un tournoi en attente part ensuite.
 #   /shfasttournament info                  Liste les tournois activés.
 #   /shfasttournament status                Affiche le statut du tournoi en cours.
 #   /shfasttournament custom <id> <joueur>  Ajoute un point à un joueur dans un tournoi CUSTOM.
@@ -60,6 +61,9 @@ settings:
 
   # Délai en minutes avant le prochain tournoi automatique : un nombre ("3") ou une plage ("10-20").
   interval: 24-40
+
+  # Pause en secondes entre la fin d'un tournoi et le départ de celui qui attend (start <id> queue).
+  queue-delay: 10
 
   # Délai en secondes avant d'annoncer le tournoi en cours à un joueur qui se connecte.
   join-message-delay: 3
@@ -130,6 +134,13 @@ settings:
     participation:
     - tell %player% Merci d'avoir participé !
     - give %player% iron_ingot 5
+    # Joueur récompensé mais absent à la fin du tournoi : chacune de ses commandes passe par ce modèle, qui la met en attente
+    # jusqu'à sa connexion. %player% = son nom, %command% = la commande. Vide = les commandes partent tout de suite, et ce qui
+    # se donne en main propre (clé, bloc, objet) est perdu.
+    offline-command: shqueuecommand queue %player% %command%
+    # Commande lancée avant elles, par le même modèle : la ligne qui dit d'où vient la récompense. %player%, %tournament%,
+    # %place% (1er, 2e). Vide = aucune.
+    offline-title: 'sm %player% &7&l« &a&lSH &8&l» &a%tournament% &8• &7fini &a%place% &7en votre absence'
 
   # Écriture des récompenses dans SHLogs : une ligne par joueur récompensé.
   log:
@@ -137,6 +148,8 @@ settings:
     file: recompenses
     # Texte de la ligne. Variables : %player%, %tournament%, %place%, %reward%.
     format: "%player% -> reçoit la récompense du tournoi %tournament% (place %place% : %reward%)"
+    # Le même pour un joueur absent, dont la récompense attend sa connexion (rewards.offline-command).
+    format-offline: "%player% -> absent, récompense du tournoi %tournament% en attente de sa connexion (place %place% : %reward%)"
     # Texte de %reward% pour chaque place. À tenir à jour avec les commandes de 'rewards'.
     rewards:
       top1: 5 diamants

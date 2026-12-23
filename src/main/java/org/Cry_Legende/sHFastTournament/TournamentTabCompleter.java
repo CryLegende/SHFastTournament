@@ -34,12 +34,9 @@ public class TournamentTabCompleter implements TabCompleter {
                 .collect(Collectors.toList());
             StringUtil.copyPartialMatches(partial, tournamentIds, completions);
         }
-        // Troisième argument pour "start" : suggestion de "force"
+        // Troisième argument pour "start" : à la place du tournoi en cours, ou à sa suite
         else if (args.length == 3 && args[0].equalsIgnoreCase("start") && sender.hasPermission(TournamentCommand.PERMISSION_PREFIX + "start")) {
-            String partial = args[2].toLowerCase();
-            if ("force".startsWith(partial)) {
-                completions.add("force");
-            }
+            StringUtil.copyPartialMatches(args[2], List.of("force", "queue"), completions);
         }
         // Deuxième argument pour "custom" : ID du tournoi CUSTOM actif
         else if (args.length == 2 && args[0].equalsIgnoreCase("custom") && sender.hasPermission(TournamentCommand.PERMISSION_PREFIX + "custom")) {

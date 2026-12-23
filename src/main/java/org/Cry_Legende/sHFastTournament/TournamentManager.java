@@ -19,6 +19,7 @@ public class TournamentManager {
     private BukkitRunnable pendingTournamentTask;
     // Tolérance du nombre minimum de joueurs actifs (lue par le seul fil du planificateur)
     private final MinimumGate gate = new MinimumGate();
+    private final TournamentQueue queue = new TournamentQueue();
 
     public void shutdown() {
         if (autoSchedulerTask != null) {
@@ -71,6 +72,43 @@ public class TournamentManager {
 
     public void setActiveTournament(ActiveTournament at) {
         activeTournament = at;
+        if (at == null) {
+            queue.ended(System.currentTimeMillis());
+        }
+    }
+
+    /** Vrai si un tournoi demandé avec « queue » doit attendre : un autre tourne, ou d'autres attendent déjà. */
+    boolean mustWait() {
+        return activeTournament != null || !queue.isEmpty();
+    }
+
+    /**
+     * Met un tournoi en attente : il part à la fin de celui en cours, après {@code settings.queue-delay} secondes.
+     *
+     * @return faux si ce tournoi attend déjà
+     */
+    boolean enqueue(Tournament tournament) {
+        return queue.add(tournament.getId());
+    }
+
+    /** Ids des tournois en attente, le prochain en premier. */
+    List<String> queued() {
+        return queue.waiting();
+    }
+
+    /** Lance le prochain tournoi en attente, une fois la pause finie. */
+    private void startQueued() {
+        SHFastTournament plugin = SHFastTournament.getInstance();
+        String id = queue.next(System.currentTimeMillis(), Math.max(0, plugin.getConfig().getLong("settings.queue-delay")) * 1000L);
+        if (id == null) {
+            return;
+        }
+        Tournament tournament = tournaments.get(id);
+        if (tournament == null) {
+            plugin.getLogger().warning("Le tournoi en attente '" + id + "' n'existe plus dans config.yml.");
+            return;
+        }
+        startTournament(tournament);
     }
 
     /**
@@ -93,7 +131,7 @@ public class TournamentManager {
      * Lance une tâche récurrente pour démarrer automatiquement un tournoi si les conditions sont remplies : au moins
      * {@code settings.minimum-players} joueurs actifs (ni AFK, ni en vanish). Le compte à rebours n'est annulé que si le
      * nombre reste insuffisant pendant {@code settings.active-players.grace-seconds}, et le tournoi ne part que s'il y a
-     * encore assez de joueurs à l'heure du tirage.
+     * encore assez de joueurs à l'heure du tirage. Lance aussi les tournois en attente, avant tout tournoi automatique.
      */
     void startAutoScheduler() {
         autoSchedulerTask = new BukkitRunnable() {
@@ -101,6 +139,12 @@ public class TournamentManager {
             public void run() {
                 if (activeTournament != null) {
                     gate.reset();
+                    return;
+                }
+                // Un tournoi en attente passe avant tout tournoi automatique
+                if (!queue.isEmpty()) {
+                    gate.reset();
+                    startQueued();
                     return;
                 }
 

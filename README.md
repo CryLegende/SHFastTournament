@@ -26,6 +26,11 @@ Le classement du podium est envoyé à tout le monde. Ensuite, chaque participan
 
 Le record est le meilleur score du joueur à **chaque tournoi** (une entrée de `tournaments`, pas un type : mineur de pierre et mineur de fer comptent des choses différentes). Il est gardé dans `records.yml` de ce serveur (uuid, id du tournoi en minuscules, points arrondis) et écrit après chaque fin de tournoi. Un score qui s'affiche comme le record n'est pas un nouveau record. Les textes sont `personal-place`, `record-new`, `record-first` et `record-current` de `messages.yml` ; un texte vide supprime la ligne.
 
+## Gagnant absent, tournoi en attente
+
+- **Joueur récompensé mais absent** à la fin du tournoi : ses récompenses attendent sa prochaine connexion. Chaque commande de `settings.rewards` passe par le modèle `settings.rewards.offline-command` (`%player%`, `%command%`), par défaut `shqueuecommand queue %player% %command%`, la file d'attente de SHCommands. La commande `settings.rewards.offline-title` part avant elles et dit d'où vient la récompense (`%tournament%`, `%place%` = 1er, 2e). `offline-command` vide : les commandes partent tout de suite, et une clé ou un bloc donné à un absent est perdu. La ligne de SHLogs est alors `settings.log.format-offline`.
+- **`start <id> queue`** pendant un autre tournoi : il part à la fin de celui en cours, `settings.queue-delay` secondes après (10 par défaut), avant tout tournoi automatique. Plusieurs tournois peuvent attendre, dans l'ordre des demandes, chacun une seule fois ; `status` les liste. Si rien ne tourne, il part tout de suite. L'attente ne survit pas à un redémarrage.
+
 ## Mi-temps
 
 À la moitié du tournoi (`settings.halftime.at`, en % de la durée, 50 par défaut), chaque participant connecté reçoit, à lui seul, une ligne : le nombre de participants et sa place (« Mi-temps ! 12 participants en lice, vous êtes 3e. »). Les joueurs qui n'ont pas encore marqué n'en reçoivent pas. Jamais un score, un écart ou les points du premier : la quantité à faire pour monter reste inconnue. `settings.halftime.enabled: false` coupe le message, le texte est `halftime` de `messages.yml` (vide = aucune ligne) et le son `settings.sounds.halftime`.
@@ -108,10 +113,10 @@ Les caisses et le KOTH l'appellent par son alias `/tournament`, ou par `shfastto
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shfasttournament start <id> [force]` | `/tournament` | Démarre un tournoi (`force` arrête celui en cours). | `shfasttournament.admin.start` |
-| `/shfasttournament stop` | `/tournament` | Arrête le tournoi en cours. | `shfasttournament.admin.stop` |
+| `/shfasttournament start <id> [force\|queue]` | `/tournament` | Démarre un tournoi. Si un autre tourne : `force` l'arrête, `queue` attend sa fin. | `shfasttournament.admin.start` |
+| `/shfasttournament stop` | `/tournament` | Arrête le tournoi en cours. Un tournoi en attente part ensuite. | `shfasttournament.admin.stop` |
 | `/shfasttournament info` | `/tournament` | Liste les tournois activés. | `shfasttournament.admin.info` |
-| `/shfasttournament status` | `/tournament` | Statut du tournoi en cours. | `shfasttournament.admin.status` |
+| `/shfasttournament status` | `/tournament` | Statut du tournoi en cours et tournois en attente. | `shfasttournament.admin.status` |
 | `/shfasttournament custom <id> <joueur>` | `/tournament` | Ajoute un point à un joueur dans un tournoi `CUSTOM`. | `shfasttournament.admin.custom` |
 | `/shfasttournament reload` | `/tournament` | Relit `config.yml` et `messages.yml` (réglages, récompenses, tournois). Un tournoi en cours finit avec ses anciennes définitions ; si un fichier est invalide, l'ancienne configuration reste active ; `wins.yml` n'est pas touché. | `shfasttournament.admin.reload` |
 

@@ -666,6 +666,13 @@ public class ActiveTournament extends BukkitRunnable {
             }
 
             if (commands != null && !commands.isEmpty()) {
+                // Un joueur parti avant la fin : ses récompenses attendent sa connexion (une clé ou un bloc donné à un absent est perdu)
+                String offlineCommand = config.getString("settings.rewards.offline-command");
+                boolean queued = offlineCommand != null && !offlineCommand.isBlank() && Bukkit.getPlayer(entry.getKey()) == null;
+                if (queued) {
+                    commands = OfflineRewards.commands(offlineCommand, config.getString("settings.rewards.offline-title"), commands,
+                        playerName, Texte.plain(tournament.getDisplayName()), rank);
+                }
                 boolean dispatched = false;
                 boolean failed = false;
                 for (String originalCmd : commands) {
@@ -687,7 +694,7 @@ public class ActiveTournament extends BukkitRunnable {
                 }
                 if (dispatched && !failed) {
                     try {
-                        logReward(config, playerName, rank);
+                        logReward(config, playerName, rank, queued);
                     } catch (RuntimeException e) {
                         SHFastTournament.getInstance().getLogger().warning("Log de récompense impossible pour " + playerName + " : " + e.getMessage());
                     }
@@ -696,16 +703,15 @@ public class ActiveTournament extends BukkitRunnable {
         }
     }
 
-    /** Écrit dans SHLogs la récompense d'un joueur, une fois toutes ses commandes exécutées. */
-    private void logReward(FileConfiguration config, String playerName, int rank) {
-        logReward(tournament, config, playerName, rank);
-    }
-
-    /** Écrit dans SHLogs la récompense d'un joueur de ce tournoi. */
-    static void logReward(Tournament tournament, FileConfiguration config, String playerName, int rank) {
+    /**
+     * Écrit dans SHLogs la récompense d'un joueur, une fois toutes ses commandes exécutées.
+     *
+     * @param queued elles attendent la prochaine connexion du joueur
+     */
+    private void logReward(FileConfiguration config, String playerName, int rank, boolean queued) {
         String tier = rank <= 3 ? "top" + rank : "participation";
         String file = config.getString("settings.log.file", "recompenses");
-        String format = config.getString("settings.log.format",
+        String format = queued ? config.getString("settings.log.format-offline", "") : config.getString("settings.log.format",
             "%player% -> reçoit la récompense du tournoi %tournament% (place %place% : %reward%)");
         String reward = config.getString("settings.log.rewards." + tier, tier);
         String tournamentName = Texte.plain(tournament.getDisplayName());

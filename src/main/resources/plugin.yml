@@ -27,7 +27,7 @@ permissions:
       shfasttournament.admin.custom: true
       shfasttournament.admin.reload: true
   shfasttournament.admin.start:
-    description: /shfasttournament start <id> [force]
+    description: /shfasttournament start <id> [force|queue]
     default: op
   shfasttournament.admin.stop:
     description: /shfasttournament stop
