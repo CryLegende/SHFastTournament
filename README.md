@@ -78,8 +78,8 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 
 - **`settings.minimum-players` compte les joueurs actifs**, pas les joueurs en ligne : un joueur inactif ou en vanish ne compte pas.
   Le joueur est inactif quand le placeholder de `settings.active-players.idle-placeholder` (lu par PlaceholderAPI pour lui, un
-  nombre de secondes) dépasse `max-idle-seconds`. Avec `%shafkdetect_inactif_secondes%` et 300, c'est l'horloge d'inactivité de
-  SHAFKDetect, au même seuil que son blocage : un pas, une rotation, un message, un bloc cassé ou un poisson pêché la remettent à
+  nombre de secondes) dépasse `max-idle-seconds`. Avec `%shplaytime_inactif_secondes%` et 300, c'est l'horloge d'inactivité de
+  SHPlaytime : un pas, une rotation, un message, un bloc cassé ou un poisson pêché la remettent à
   zéro, donc un mineur immobile devant son générateur compte. Un placeholder vide compte tous les joueurs ; un placeholder qui
   n'existe pas ou ne donne pas un nombre n'exclut personne (un avertissement est écrit une fois dans la console). Le vanish est la métadonnée `vanished` que posent les plugins de vanish
   (`ignore-vanished`). Le compte à rebours du prochain tournoi n'est annulé que si le nombre reste insuffisant pendant

@@ -21,7 +21,7 @@ class ActivePlayersTest {
         assertTrue(Double.isNaN(ActivePlayers.seconds("")));
         assertTrue(Double.isNaN(ActivePlayers.seconds(null)));
         assertTrue(Double.isNaN(ActivePlayers.seconds("(AFK)")));
-        assertTrue(Double.isNaN(ActivePlayers.seconds("%shafkdetect_inactif_secondes%")));
+        assertTrue(Double.isNaN(ActivePlayers.seconds("%shplaytime_inactif_secondes%")));
         assertTrue(Double.isNaN(ActivePlayers.seconds("-5")));
         assertTrue(Double.isNaN(ActivePlayers.seconds("NaN")));
         assertTrue(Double.isNaN(ActivePlayers.seconds("Infinity")));

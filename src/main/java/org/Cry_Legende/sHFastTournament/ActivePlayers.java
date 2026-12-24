@@ -14,8 +14,8 @@ import java.util.logging.Logger;
  * <p>
  * Un joueur est inactif quand le placeholder {@code settings.active-players.idle-placeholder} (lu pour lui par PlaceholderAPI,
  * un nombre de secondes écoulées sans présence) dépasse {@code max-idle-seconds}. Sur Opale c'est
- * {@code %shafkdetect_inactif_secondes%} : l'horloge d'inactivité de SHAFKDetect, arrêtée par un pas, une rotation, un message,
- * un bloc cassé ou un poisson pêché, au même seuil que son blocage (300 s). Le vanish est la métadonnée {@code vanished} que
+ * {@code %shplaytime_inactif_secondes%} : l'horloge d'inactivité de SHPlaytime, arrêtée par un pas, une rotation, un message,
+ * un bloc cassé ou un poisson pêché. Le vanish est la métadonnée {@code vanished} que
  * posent les plugins de vanish. Aucun de ces plugins n'est une dépendance : un placeholder vide, absent ou qui ne donne pas un
  * nombre laisse le joueur compter.
  * <p>
