@@ -19,7 +19,7 @@ tournament-start:
 duration: '%minutes% min'
 # Règles du tournoi que le joueur ne devine pas : une ligne sous l'annonce du début, et à la connexion d'un joueur pendant le
 # tournoi. Chaque ligne ne part que si la règle s'applique au tournoi. Vide = aucune ligne.
-# Tournois avec ignore-plugin-breaks : true. Vide : le joueur n'a aucune ligne sur ce point (choix du 20/12 : la règle va de soi).
+# Tournois avec ignore-plugin-breaks : true.
 note-plugin-breaks: ''
 # Tournois de pêche avec wait-multiplier. %speed% = par combien l'attente est divisée (2 pour 0,5).
 note-fishing-speed: '&7&l« &e&lSH &8&l» &7L''attente d''une touche est divisée par &e%speed% &7en tournoi.'
@@ -69,9 +69,11 @@ start-forced: '&7&l« &e&lSH &8&l» &7Le tournoi en cours a été arrêté par l
 # %subs% : sous-commandes que l'expéditeur a le droit d'utiliser.
 usage: '&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament <%subs%>&7.'
 usage-start: '&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament start <id> [force|queue]&7.'
-usage-custom: '&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament custom <id> <player>&7.'
+usage-custom: '&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament custom <objective> <joueur>&7.'
 info-header: '&7&l« &e&lSH &8&l» &7Liste des tournois disponibles :'
 info-line: '&7- &e%event-id%&7 : %event-name%'
+# custom tapé par le staff quand aucun tournoi en cours n'attend ce mot. La console ne reçoit rien.
+custom-no-match: '&7&l« &c&lSH &8&l» &7Aucun tournoi &cCUSTOM&7 en cours n''a l''objective &c%objective%&7.'
 custom-offline: '&7&l« &c&lSH &8&l» &7Le joueur &c%player%&7 n''est pas en ligne.'
 custom-point-added: '&7&l« &a&lSH &8&l» &7Un point a été ajouté pour &a%player%&7.'
 stop-fail: '&7&l« &c&lSH &8&l» &7Aucun tournoi n''est en cours.'
@@ -80,7 +82,7 @@ already-playing: '&7&l« &c&lSH &8&l» &7Un tournoi est déjà en cours. &c/shfa
 # start <id> queue pendant un autre tournoi.
 start-queued: '&7&l« &e&lSH &8&l» &7Le tournoi &e%event-name%&7 partira à la fin de celui en cours.'
 already-queued: '&7&l« &c&lSH &8&l» &7Le tournoi &c%event-name%&7 attend déjà la fin de celui en cours.'
-not-an-id: '&7&l« &c&lSH &8&l» &7Le tournoi d''id &c%event-id%&7 n''existe pas.'
+not-an-id: '&7&l« &c&lSH &8&l» &7Le tournoi d''id &c%event-id%&7 n''existe pas. Liste : &c/shfasttournament info&7.'
 status-no-active: '&7&l« &c&lSH &8&l» &cAucun mini tournoi en cours.'
 status-no-leader: Aucun
 # Tournois en attente, après le statut. %event-ids% : leurs ids, le prochain en premier.

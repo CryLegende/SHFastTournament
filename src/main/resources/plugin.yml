@@ -40,7 +40,7 @@ permissions:
     description: /shfasttournament status
     default: op
   shfasttournament.admin.custom:
-    description: /shfasttournament custom <id> <joueur>
+    description: /shfasttournament custom <objective> <joueur>
     default: op
   shfasttournament.admin.reload:
     description: /shfasttournament reload

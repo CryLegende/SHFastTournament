@@ -139,7 +139,7 @@ Les caisses et le KOTH l'appellent par son alias `/tournament`, ou par `shfastto
 | `/shfasttournament stop` | `/tournament` | Arrête le tournoi en cours. Un tournoi en attente part ensuite. | `shfasttournament.admin.stop` |
 | `/shfasttournament info` | `/tournament` | Liste les tournois activés. | `shfasttournament.admin.info` |
 | `/shfasttournament status` | `/tournament` | Statut du tournoi en cours et tournois en attente. | `shfasttournament.admin.status` |
-| `/shfasttournament custom <id> <joueur>` | `/tournament` | Ajoute un point à un joueur dans un tournoi `CUSTOM`. | `shfasttournament.admin.custom` |
+| `/shfasttournament custom <objective> <joueur>` | `/tournament` | Ajoute un point au joueur si le tournoi en cours est de type `CUSTOM` et a ce mot en `objective` (`BOX`, `ROI`…). Sinon rien ne se passe, et un membre du staff lit pourquoi. | `shfasttournament.admin.custom` |
 | `/shfasttournament reload` | `/tournament` | Relit `config.yml` et `messages.yml` (réglages, récompenses, tournois). Un tournoi en cours finit avec ses anciennes définitions ; si un fichier est invalide, l'ancienne configuration reste active ; `wins.yml` n'est pas touché. | `shfasttournament.admin.reload` |
 
 ## Permissions

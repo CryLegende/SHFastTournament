@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHFastTournament;
 
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -61,7 +62,7 @@ public class TournamentCommand implements CommandExecutor {
                 String id = args[1];
                 Tournament tournament = SHFastTournament.getInstance().getTournamentManager().getTournament(id);
                 if (tournament == null) {
-                    sender.sendMessage(message("not-an-id", "&7&l« &c&lSH &8&l» &7Le tournoi d'id &c%event-id%&7 n'existe pas.", "%event-id%", id));
+                    sender.sendMessage(message("not-an-id", "%event-id%", id));
                     return true;
                 }
                 if (args.length >= 3 && args[2].equalsIgnoreCase("queue") && SHFastTournament.getInstance().getTournamentManager().mustWait()) {
@@ -104,35 +105,30 @@ public class TournamentCommand implements CommandExecutor {
                     .forEach(t -> sender.sendMessage(message("info-line", "%event-id%", t.getId(), "%event-name%", t.getDisplayName())));
                 break;
             case "custom":
-                // Utilisation : /shfasttournament custom <id> <player>
                 if (args.length < 3) {
-                    sender.sendMessage(message("usage-custom", "&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament custom <id> <player>&7."));
+                    sender.sendMessage(message("usage-custom"));
                     return true;
                 }
-                String customId = args[1];
+                // Un point s'ajoute au tournoi CUSTOM en cours dont « objective » est ce mot (BOX, ROI…)
+                String objective = args[1];
                 String playerName = args[2];
                 ActiveTournament activeCustom = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
-                if (activeCustom == null) {
+                if (activeCustom == null || activeCustom.kind() != Kind.CUSTOM
+                        || !objective.equalsIgnoreCase(activeCustom.getTournament().getObjective())) {
+                    // La console appelle à chaque box ouverte ou seconde de règne, tournoi en cours ou non : rien à dire
+                    if (sender instanceof Player) {
+                        sender.sendMessage(message("custom-no-match", "%objective%", objective));
+                    }
                     return true;
                 }
-                Tournament currentTournament = activeCustom.getTournament();
-                // Vérifier que le tournoi est de type CUSTOM
-                if (activeCustom.kind() != Kind.CUSTOM) {
-                    return true;
-                }
-                // Utilisation de la variable "objective" comme identifiant pour le tournoi CUSTOM
-                if (!customId.equalsIgnoreCase(currentTournament.getObjective())) {
-                    return true;
-                }
-                var target = org.bukkit.Bukkit.getPlayerExact(playerName);
+                Player target = Bukkit.getPlayerExact(playerName);
                 if (target == null) {
-                    sender.sendMessage(message("custom-offline", "&7&l« &c&lSH &8&l» &7Le joueur &c%player%&7 n'est pas en ligne.", "%player%", playerName));
+                    sender.sendMessage(message("custom-offline", "%player%", playerName));
                     return true;
                 }
                 activeCustom.addScore(target, 1);
-                // Appel par un autre plugin depuis la console (ex. une seconde de règne du roi du spawn) : pas de spam
-                if (sender instanceof org.bukkit.entity.Player) {
-                    sender.sendMessage(message("custom-point-added", "&7&l« &a&lSH &8&l» &7Un point a été ajouté pour &a%player%&7.", "%player%", target.getName()));
+                if (sender instanceof Player) {
+                    sender.sendMessage(message("custom-point-added", "%player%", target.getName()));
                 }
                 break;
             case "status":

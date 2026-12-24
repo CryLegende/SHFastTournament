@@ -13,7 +13,8 @@
 #   /shfasttournament stop                  Arrête le tournoi en cours. Un tournoi en attente part ensuite.
 #   /shfasttournament info                  Liste les tournois activés.
 #   /shfasttournament status                Affiche le statut du tournoi en cours.
-#   /shfasttournament custom <id> <joueur>  Ajoute un point à un joueur dans un tournoi CUSTOM.
+#   /shfasttournament custom <objective> <joueur>  Ajoute un point au joueur si le tournoi en cours est de type CUSTOM et a ce mot
+#                                           en « objective ». Sinon rien ne se passe : une box ou un plugin peut l'appeler tout le temps.
 #   /shfasttournament reload                Relit config.yml et messages.yml : réglages, récompenses, définitions des tournois.
 #                                           Un tournoi en cours finit avec ses anciennes définitions. Si un fichier est invalide,
 #                                           l'ancienne configuration reste active. wins.yml n'est pas touché.
