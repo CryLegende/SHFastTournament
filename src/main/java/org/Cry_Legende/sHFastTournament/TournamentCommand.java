@@ -155,7 +155,7 @@ public class TournamentCommand implements CommandExecutor {
 
         String leaderName = Messages.get("status-no-leader");
         String leaderPoints = "0";
-        // Même ordre que le podium : à égalité, l'ordre alphabétique des pseudos
+        // Même ordre que le podium
         Map.Entry<UUID, Double> topEntry = active.leader();
         if (topEntry != null) {
             leaderName = active.nameOf(topEntry.getKey());

@@ -66,8 +66,9 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
   au curseur, case de destination occupée, inventaire plein, double clic) ne compte pas. Avec un clic majuscule, le total est
   celui du jeu : autant de fabrications que la plus petite pile de la grille, tant qu'un objet entre encore dans l'inventaire
   (le reste de la dernière fabrication tombe au sol et compte). Ctrl+Q sur le résultat compte tout ce que la grille permet.
-- À égalité de points, le classement suit l'ordre alphabétique des pseudos (sans tenir compte de la casse). C'est le même
-  ordre pour le rang de la boss bar, `status`, le podium et les récompenses.
+- À égalité de points, la meilleure place va au joueur arrivé le premier à ce score. Les points se comparent arrondis, comme
+  ils s'affichent : quelques dixièmes de dégâts ne départagent personne. C'est le même ordre pour le rang de la boss bar,
+  `status`, la mi-temps, le podium, les récompenses et la victoire comptée.
 - `boss-bar` accepte `BLUE`, `GREEN`, `PINK`, `PURPLE`, `RED`, `WHITE` et `YELLOW` (le jeu n'a pas d'autre couleur). Une autre
   valeur donne une barre blanche et un avertissement dans la console à chaque chargement de la config.
 - `wins.yml` et `records.yml` sont écrits hors du fil principal, par un fichier temporaire puis un remplacement : un arrêt

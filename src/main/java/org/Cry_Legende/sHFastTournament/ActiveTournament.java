@@ -308,16 +308,9 @@ public class ActiveTournament extends BukkitRunnable {
         return template.render(values);
     }
 
-    /** Tous les joueurs classés, du premier au dernier : points décroissants, à égalité l'ordre alphabétique des pseudos. */
-    List<Entry<UUID, Double>> sortedRanking() {
-        List<Entry<UUID, Double>> ranking = new ArrayList<>(scores.snapshot().entrySet());
-        ranking.sort(Ranking.order(this::nameOf));
-        return ranking;
-    }
-
     /** Premier du classement, ou null si personne n'a marqué. */
     Entry<UUID, Double> leader() {
-        List<Entry<UUID, Double>> ranking = sortedRanking();
+        List<Entry<UUID, Double>> ranking = scores.ranking();
         return ranking.isEmpty() ? null : ranking.get(0);
     }
 
@@ -329,7 +322,7 @@ public class ActiveTournament extends BukkitRunnable {
         if (ranksDirty) {
             // Remis à faux avant le calcul : un point marqué pendant le tri relance un calcul au prochain appel
             ranksDirty = false;
-            List<Entry<UUID, Double>> ranking = sortedRanking();
+            List<Entry<UUID, Double>> ranking = scores.ranking();
             Map<UUID, Integer> ranks = new HashMap<>();
             for (int i = 0; i < ranking.size(); i++) {
                 ranks.put(ranking.get(i).getKey(), i + 1);
@@ -518,7 +511,7 @@ public class ActiveTournament extends BukkitRunnable {
         // Supprimer toutes les bossbars individuelles
         hideAllBossBars();
 
-        List<Entry<UUID, Double>> ranking = sortedRanking();
+        List<Entry<UUID, Double>> ranking = scores.ranking();
         // Même seuil de participation que processRewards
         double threshold = ranking.size() >= 3 ? ranking.get(2).getValue() * SHFastTournament.participationThreshold() : 0;
         Map<UUID, String> tiers = new HashMap<>();
