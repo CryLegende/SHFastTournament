@@ -10,6 +10,7 @@ import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Damageable;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -19,6 +20,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -80,6 +82,7 @@ public class TournamentListener implements Listener {
         if (active == null) return;
         active.detachBossBar(event.getPlayer());
         active.jumpFilter().forget(event.getPlayer().getUniqueId());
+        active.stepFilter().forget(event.getPlayer().getUniqueId());
     }
 
     /** Casse de blocs (BLOCK_BREAK) et récolte de cultures mûres (CROPS_BREAK) : un seul écouteur pour l'événement le plus fréquent. */
@@ -96,7 +99,7 @@ public class TournamentListener implements Listener {
 
         if (kind == Kind.BLOCK_BREAK) {
             // Bloc posé pendant le tournoi (bûche, pierre, minerai récupéré au Toucher de soie...) : ne compte pas
-            if (active.consumePlaced(block)) return;
+            if (active.placed().remove(PlacedBlocks.Key.of(block))) return;
         }
         if (tournament.ignorePluginBreaks() && isPluginBreak(event)) return;
         String blockType = block.getType().name();
@@ -127,7 +130,7 @@ public class TournamentListener implements Listener {
         if (active == null) return;
         Kind kind = active.kind();
         if (kind == Kind.BLOCK_BREAK) {
-            active.markPlaced(event.getBlockPlaced());
+            active.placed().add(PlacedBlocks.Key.of(event.getBlockPlaced()));
             return;
         }
         if (kind != Kind.BLOCK_PLACE || transformsBlock(event)) return;
@@ -167,6 +170,20 @@ public class TournamentListener implements Listener {
         ActiveTournament active = running(Kind.BLOCK_BREAK);
         if (active == null) return;
         active.movePlaced(event.getBlocks(), event.getDirection());
+    }
+
+    /** Un bloc de sable ou de gravier posé pendant le tournoi puis tombé reste un bloc posé, là où il s'arrête. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockFall(EntityChangeBlockEvent event) {
+        ActiveTournament active = running(Kind.BLOCK_BREAK);
+        if (active == null || !(event.getEntity() instanceof FallingBlock falling)) return;
+        PlacedBlocks.Key block = PlacedBlocks.Key.of(event.getBlock());
+        // Le même événement annonce le départ (la case se vide) et l'arrivée (la case prend le bloc)
+        if (event.getTo() == falling.getBlockData().getMaterial()) {
+            active.placed().lands(block, falling.getUniqueId());
+        } else {
+            active.placed().falls(block, falling.getUniqueId());
+        }
     }
 
     @EventHandler
@@ -249,13 +266,17 @@ public class TournamentListener implements Listener {
         }
     }
 
+    /** La vie perdue par un joueur, jamais plus que celle qui lui restait : /suicide et /kill annoncent des dégâts sans fin. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         ActiveTournament active = running(Kind.TAKE_DAMAGE);
         if (active == null) return;
         if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
-        active.addScore(player, event.getFinalDamage());
+        double points = DamageScore.capped(event.getFinalDamage(), player.getHealth());
+        if (points > 0) {
+            active.addScore(player, points);
+        }
     }
 
     /**
@@ -302,7 +323,10 @@ public class TournamentListener implements Listener {
         return false;
     }
 
-    /** Un point par bloc franchi à pied : ni en vol, ni en planeur, ni sur une monture ou dans un véhicule. */
+    /**
+     * Un point par bloc franchi à pied : ni en vol, ni en planeur, ni sur une monture ou dans un véhicule, ni porté par un
+     * courant d'eau. Tourner sur place ne rapporte rien ({@link StepFilter}).
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMoveForWalk(PlayerMoveEvent event) {
         // Événement très fréquent : on sort d'abord s'il n'y a pas de tournoi de ce type
@@ -312,8 +336,10 @@ public class TournamentListener implements Listener {
         Location to = event.getTo();
         if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
         Player player = event.getPlayer();
-        if (player.isFlying() || player.isGliding() || player.isInsideVehicle()) return;
+        if (player.isFlying() || player.isGliding() || player.isInsideVehicle() || player.isInWater()) return;
         if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
+        if (!active.stepFilter().tryCount(player.getUniqueId(), from.getBlockX(), from.getBlockY(), from.getBlockZ(),
+                to.getBlockX(), to.getBlockY(), to.getBlockZ())) return;
         active.addScore(player, 1);
     }
 

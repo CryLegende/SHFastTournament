@@ -34,12 +34,14 @@ public class ActiveTournament extends BukkitRunnable {
     private volatile boolean closed = false;
     // Mi-temps : le message de position part une seule fois
     private volatile boolean halftimeDone = false;
-    // Blocs posés pendant le tournoi : les casser ne rapporte rien (boucle pose/casse, minerai au Toucher de soie)
-    private final Set<BlockKey> placedBlocks = ConcurrentHashMap.newKeySet();
+    // Tournoi BLOCK_BREAK : blocs posés pendant le tournoi, les casser ne rapporte rien
+    private final PlacedBlocks placed = new PlacedBlocks();
     // Positions déjà comptées en BLOCK_PLACE : reposer au même endroit ne rapporte plus
-    private final Set<BlockKey> scoredPlacements = ConcurrentHashMap.newKeySet();
+    private final Set<PlacedBlocks.Key> scoredPlacements = ConcurrentHashMap.newKeySet();
     // Tournoi JUMP : instant du dernier saut compté de chaque joueur
     private final JumpFilter jumpFilter = new JumpFilter();
+    // Tournoi WALK : derniers blocs quittés par chaque joueur
+    private final StepFilter stepFilter = new StepFilter();
     // Tournoi PLACEHOLDER : dernière valeur lue de chaque joueur connecté (nul pour les autres types)
     private final PlaceholderGains gains;
     private boolean placeholderWarned = false;
@@ -51,13 +53,6 @@ public class ActiveTournament extends BukkitRunnable {
 
     /** Un texte de messages.yml et son découpage. */
     private record Cached(String text, BarTemplate template) {
-    }
-
-    /** Position d'un bloc, indépendante de l'objet Block (qui ne doit pas être conservé). */
-    record BlockKey(UUID world, int x, int y, int z) {
-        static BlockKey of(Block block) {
-            return new BlockKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ());
-        }
     }
 
     /** Tournoi : démarre maintenant, points gardés sur ce serveur. */
@@ -265,31 +260,29 @@ public class ActiveTournament extends BukkitRunnable {
         return jumpFilter;
     }
 
-    /** Retient un bloc posé par un joueur pendant le tournoi. */
-    public void markPlaced(Block block) {
-        placedBlocks.add(BlockKey.of(block));
+    StepFilter stepFilter() {
+        return stepFilter;
     }
 
-    /** {@code true} si le bloc avait été posé pendant le tournoi ; il est oublié dans la foulée. */
-    public boolean consumePlaced(Block block) {
-        return placedBlocks.remove(BlockKey.of(block));
+    PlacedBlocks placed() {
+        return placed;
     }
 
     /** Suit les blocs posés que pousse ou tire un piston, pour qu'ils restent non comptés à leur nouvelle place. */
-    public void movePlaced(List<Block> moved, BlockFace direction) {
-        if (placedBlocks.isEmpty() || moved.isEmpty()) return;
+    void movePlaced(List<Block> moved, BlockFace direction) {
+        if (placed.isEmpty() || moved.isEmpty()) return;
         List<Block> tracked = new ArrayList<>();
         for (Block block : moved) {
-            if (placedBlocks.remove(BlockKey.of(block))) tracked.add(block);
+            if (placed.remove(PlacedBlocks.Key.of(block))) tracked.add(block);
         }
         for (Block block : tracked) {
-            placedBlocks.add(BlockKey.of(block.getRelative(direction)));
+            placed.add(PlacedBlocks.Key.of(block.getRelative(direction)));
         }
     }
 
     /** {@code true} la première fois qu'une position est comptée en BLOCK_PLACE pendant ce tournoi. */
-    public boolean firstPlacementAt(Block block) {
-        return scoredPlacements.add(BlockKey.of(block));
+    boolean firstPlacementAt(Block block) {
+        return scoredPlacements.add(PlacedBlocks.Key.of(block));
     }
 
     /** Texte d'un modèle de messages.yml, redécoupé seulement quand le texte du fichier a changé (rechargement). */

@@ -50,7 +50,7 @@ settings:
   # Tournois MAKE_DAMAGE.
   damage:
     # Un coup compte au plus la vie qu'il reste à la cible avant lui (armure et absorption déduites), donc les points sont la
-    # vie réellement retirée. Faux = les dégâts du coup, sans plafond.
+    # vie réellement retirée. Faux = les dégâts du coup, sans plafond. Les tournois TAKE_DAMAGE ont toujours ce plafond.
     cap-to-health: true
 
   # Tournois KILL_ENTITY.

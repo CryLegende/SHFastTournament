@@ -59,7 +59,9 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 
 ## Tournois WALK, CRAFT et classement
 
-- `type: WALK` donne un point par bloc franchi à pied : rien ne compte en vol, en planeur, sur une monture ni dans un véhicule.
+- `type: WALK` donne un point par bloc franchi à pied : rien ne compte en vol, en planeur, sur une monture, dans un véhicule ni
+  porté par l'eau. Revenir sur l'un des 8 derniers blocs quittés ne compte pas : un va-et-vient sur la ligne entre deux blocs ne
+  rapporte rien, un demi-tour coûte 4 points, un tour de piste n'en coûte aucun.
 - `type: CRAFT` compte les objets réellement fabriqués. Un clic sur le résultat qui ne fabrique rien (objet incompatible
   au curseur, case de destination occupée, inventaire plein, double clic) ne compte pas. Avec un clic majuscule, le total est
   celui du jeu : autant de fabrications que la plus petite pile de la grille, tant qu'un objet entre encore dans l'inventaire
@@ -83,7 +85,8 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
   `grace-seconds`, et le tournoi ne part que s'il y a encore assez de joueurs actifs à l'heure du tirage.
 - **Tournois `MAKE_DAMAGE`** : avec `settings.damage.cap-to-health: true`, un coup compte au plus la vie qu'il reste à la cible
   avant lui, armure et absorption déduites (les points sont la vie réellement retirée). Une cible sans vie (cadre, wagonnet,
-  bateau) ne rapporte rien. `false` compte les dégâts du coup, sans plafond.
+  bateau) ne rapporte rien. `false` compte les dégâts du coup, sans plafond. Seuls les coups comptent, pas les flèches.
+- **Tournois `TAKE_DAMAGE`** : la vie perdue, jamais plus que celle qui restait au joueur (`/suicide` ne fait pas gagner).
 - **Tournois `KILL_ENTITY`** : un coup qui tue plusieurs créatures d'une pile WildStacker (Boucher, gros dégâts) rapporte
   1 point. Avec `settings.kills.count-stacks: true`, il rapporte un point par créature morte. Les créatures tuées une à une
   comptent toujours chacune.
