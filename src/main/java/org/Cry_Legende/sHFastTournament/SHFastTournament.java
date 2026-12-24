@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHFastTournament;
 
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -13,7 +14,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.logging.Level;
 
 public class SHFastTournament extends JavaPlugin {
 
@@ -30,13 +30,15 @@ public class SHFastTournament extends JavaPlugin {
     private TournamentManager tournamentManager;
     private WinsManager winsManager;
     private RecordBook recordBook;
+    // Nul sans PlaceholderAPI
+    private PlaceholderHook placeholders;
 
     @Override
     public void onEnable() {
         instance = this;
-        declarerPermissions();
+        Socle.demarrer(this);
         reloadConfig();
-        Messages.load(this);
+        Messages.apply(readOrJar("messages.yml"));
 
         // --- initialisation winsManager
         winsManager = new WinsManager(new File(getDataFolder(), "wins.yml"), getLogger(), this::runAsync);
@@ -44,7 +46,8 @@ public class SHFastTournament extends JavaPlugin {
 
         // --- registration PlaceholderAPI
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            new PlaceholderHook(this).register();
+            placeholders = new PlaceholderHook(this);
+            placeholders.register();
         }
 
         tournamentManager = new TournamentManager();
@@ -60,11 +63,13 @@ public class SHFastTournament extends JavaPlugin {
         }
 
         getServer().getPluginManager().registerEvents(new TournamentListener(this), this);
-
     }
 
     @Override
     public void onDisable() {
+        if (placeholders != null) {
+            placeholders.unregister();
+        }
         if (tournamentManager != null) {
             tournamentManager.shutdown();
         }
@@ -85,16 +90,12 @@ public class SHFastTournament extends JavaPlugin {
      */
     String reload() {
         FileConfiguration loadedConfig;
-        try {
-            loadedConfig = FichierConfig.charger(this, "config.yml", CONTENUS);
-        } catch (IOException | InvalidConfigurationException e) {
-            return "config.yml : " + Messages.describe(e).replaceFirst("^config\\.yml : ", "");
-        }
         FileConfiguration loadedMessages;
         try {
-            loadedMessages = Messages.read(this);
+            loadedConfig = FichierConfig.charger(this, "config.yml", CONTENUS);
+            loadedMessages = FichierConfig.charger(this, "messages.yml");
         } catch (IOException | InvalidConfigurationException e) {
-            return "messages.yml : " + Messages.describe(e).replaceFirst("^messages\\.yml : ", "");
+            return e.getMessage();
         }
         applyConfig(loadedConfig);
         Messages.apply(loadedMessages);
@@ -117,19 +118,24 @@ public class SHFastTournament extends JavaPlugin {
     /** Relit config.yml. Illisible : les valeurs du jar s'appliquent et l'erreur est écrite dans la console. */
     @Override
     public void reloadConfig() {
+        applyConfig(readOrJar("config.yml", CONTENUS));
+    }
+
+    /** Le fichier du serveur, ou celui du jar s'il est illisible (dit dans la console, le fichier n'est pas touché). */
+    private FileConfiguration readOrJar(String name, String... contents) {
         try {
-            applyConfig(FichierConfig.charger(this, "config.yml", CONTENUS));
+            return FichierConfig.charger(this, name, contents);
         } catch (IOException | InvalidConfigurationException e) {
-            getLogger().severe("config.yml illisible, valeurs du jar utilisées : " + Messages.describe(e));
-            YamlConfiguration empty = new YamlConfiguration();
-            try (InputStream in = getResource("config.yml")) {
+            getLogger().severe(e.getMessage() + ". Les valeurs du jar s'appliquent en attendant.");
+            YamlConfiguration jar = new YamlConfiguration();
+            try (InputStream in = getResource(name)) {
                 if (in != null) {
-                    empty.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+                    jar.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
                 }
             } catch (IOException ex) {
-                getLogger().warning("config.yml du jar illisible : " + ex.getMessage());
+                getLogger().warning(name + " du jar illisible : " + ex.getMessage());
             }
-            applyConfig(empty);
+            return jar;
         }
     }
 
@@ -195,23 +201,5 @@ public class SHFastTournament extends JavaPlugin {
 
     public TournamentManager getTournamentManager() {
         return tournamentManager;
-    }
-
-    /**
-     * Les permissions de plugin.yml que le serveur ne connaît pas encore. Un chargement à chaud (PlugMan) ne les déclare
-     * pas, et une permission inconnue est refusée à tout joueur qui n'est pas op.
-     */
-    private void declarerPermissions() {
-        var pm = getServer().getPluginManager();
-        int n = 0;
-        for (org.bukkit.permissions.Permission p : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(p.getName()) == null) {
-                pm.addPermission(p);
-                n++;
-            }
-        }
-        if (n > 0) {
-            getLogger().info(n + " permission(s) déclarée(s) au serveur, absentes après un chargement à chaud.");
-        }
     }
 }

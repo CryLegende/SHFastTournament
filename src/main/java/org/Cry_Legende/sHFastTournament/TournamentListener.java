@@ -68,7 +68,8 @@ public class TournamentListener implements Listener {
 
         int delaySeconds = Math.max(0, plugin.getConfig().getInt("settings.join-message-delay", 3));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!player.isOnline()) return;
+            // Reparti, ou déjà revenu sous un autre objet : cette connexion-là aura sa propre annonce
+            if (Bukkit.getPlayer(player.getUniqueId()) != player) return;
             ActiveTournament current = manager.getActiveTournament();
             // Le tournoi peut s'être terminé pendant le délai
             if (current != active) return;

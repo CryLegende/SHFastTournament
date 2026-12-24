@@ -4,9 +4,10 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -31,7 +32,6 @@ public class ActiveTournament extends BukkitRunnable {
     // Classement calculé une fois par changement de scores (et non une fois par joueur et par seconde)
     private volatile Map<UUID, Integer> rankCache = new HashMap<>();
     private volatile boolean ranksDirty = false;
-    private volatile boolean closed = false;
     // Mi-temps : le message de position part une seule fois
     private volatile boolean halftimeDone = false;
     // Tournoi BLOCK_BREAK : blocs posés pendant le tournoi, les casser ne rapporte rien
@@ -132,7 +132,7 @@ public class ActiveTournament extends BukkitRunnable {
         List<String> startMessages = Messages.getList("tournament-start");
         for (String line : startMessages) {
             String msg = line.replace("%event-name%", tournament.getDisplayName())
-                .replace("%duration%", Messages.get("duration", "%minutes% min").replace("%minutes%", String.valueOf(tournament.getTime())))
+                .replace("%duration%", Messages.get("duration").replace("%minutes%", String.valueOf(tournament.getTime())))
                 .replace("%description%", tournament.getDescription());
             Texte.broadcast(msg);
         }
@@ -171,21 +171,16 @@ public class ActiveTournament extends BukkitRunnable {
      * Vide ou none : aucun son. Un nom inconnu est signalé en console et ne joue rien.
      */
     private static void playSound(Player player, String key) {
-        FileConfiguration config = SHFastTournament.getInstance().getConfig();
+        SHFastTournament plugin = SHFastTournament.getInstance();
+        FileConfiguration config = plugin.getConfig();
         String path = "settings.sounds." + key;
         String raw = config.getString(path, "");
-        if ("tournament-end-reward".equals(key) && !config.isSet(path) && config.isSet("settings.sounds.tournament-end")) {
-            // Ancienne clé unique de fin (avant la séparation par place) : elle reste le son des places payées
-            raw = config.getString("settings.sounds.tournament-end", "");
+        if (raw.isBlank() || raw.trim().equalsIgnoreCase("none")) return;
+        Sound sound = NomsJeu.son(raw, plugin.getLogger(), "config.yml, " + path);
+        if (sound != null) {
+            player.playSound(player.getLocation(), sound,
+                (float) config.getDouble(path + "-volume", 1.0), (float) config.getDouble(path + "-pitch", 1.0));
         }
-        if (raw == null || raw.isBlank() || raw.trim().equalsIgnoreCase("none")) return;
-        org.bukkit.Sound sound = sound(raw);
-        if (sound == null) {
-            Bukkit.getLogger().warning("Son invalide pour " + key + ": " + raw);
-            return;
-        }
-        player.playSound(player.getLocation(), sound,
-            (float) config.getDouble(path + "-volume", 1.0), (float) config.getDouble(path + "-pitch", 1.0));
     }
 
     /**
@@ -207,11 +202,6 @@ public class ActiveTournament extends BukkitRunnable {
             }
             playSound(player, key);
         }
-    }
-
-    /** Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). */
-    private static org.bukkit.Sound sound(String raw) {
-        return NomsJeu.son(raw, null, null);
     }
 
     public Tournament getTournament() {
@@ -238,10 +228,6 @@ public class ActiveTournament extends BukkitRunnable {
         return scores.size();
     }
 
-    public Map<UUID, Double> getScoresSnapshot() {
-        return scores.snapshot();
-    }
-
     public void addScore(Player player, double amount) {
         addScore(player.getUniqueId(), player.getName(), amount);
     }
@@ -250,10 +236,6 @@ public class ActiveTournament extends BukkitRunnable {
     void addScore(UUID uuid, String name, double amount) {
         scores.add(uuid, name, amount);
         ranksDirty = true;
-    }
-
-    public double getScore(Player player) {
-        return scores.get(player.getUniqueId());
     }
 
     JumpFilter jumpFilter() {
@@ -287,7 +269,7 @@ public class ActiveTournament extends BukkitRunnable {
 
     /** Texte d'un modèle de messages.yml, redécoupé seulement quand le texte du fichier a changé (rechargement). */
     private BarTemplate barTemplate() {
-        String text = Messages.get("boss-bar", "&5&lMini tournoi: &e%event-name% &7- %points% %points-name% - (&f%time%&7)");
+        String text = Messages.get("boss-bar");
         Cached cached = barCache;
         if (cached == null || !text.equals(cached.text())) {
             barCache = cached = new Cached(text, BarTemplate.parse(text));
@@ -296,7 +278,7 @@ public class ActiveTournament extends BukkitRunnable {
     }
 
     private Cached actionTemplate() {
-        String text = Messages.get("actionbar", "&5&lMini tournoi: &e%points% &7%points-name% (&e%time% sec restantes&7)");
+        String text = Messages.get("actionbar");
         Cached cached = actionCache;
         if (cached == null || !text.equals(cached.text())) {
             actionCache = cached = new Cached(text, BarTemplate.parse(text));
@@ -321,7 +303,7 @@ public class ActiveTournament extends BukkitRunnable {
         values[BarTemplate.Slot.POINTS.ordinal()] = String.valueOf((int) Math.round(scores.get(player.getUniqueId())));
         if (template.uses(BarTemplate.Slot.RANK)) {
             int rank = getPlayerRank(player.getUniqueId());
-            values[BarTemplate.Slot.RANK.ordinal()] = rank > 0 ? String.valueOf(rank) : Messages.get("no-rank", "-");
+            values[BarTemplate.Slot.RANK.ordinal()] = rank > 0 ? String.valueOf(rank) : Messages.get("no-rank");
         }
         return template.render(values);
     }
@@ -482,7 +464,7 @@ public class ActiveTournament extends BukkitRunnable {
                 actionValues[BarTemplate.Slot.POINTS.ordinal()] = String.valueOf((int) Math.round(scores.get(player.getUniqueId())));
                 if (actionTpl.uses(BarTemplate.Slot.RANK)) {
                     int rank = getPlayerRank(player.getUniqueId());
-                    actionValues[BarTemplate.Slot.RANK.ordinal()] = rank > 0 ? String.valueOf(rank) : Messages.get("no-rank", "-");
+                    actionValues[BarTemplate.Slot.RANK.ordinal()] = rank > 0 ? String.valueOf(rank) : Messages.get("no-rank");
                 }
                 String message = actionTpl.render(actionValues);
                 if (!message.trim().isEmpty()) {
@@ -516,8 +498,8 @@ public class ActiveTournament extends BukkitRunnable {
         if (template.isBlank()) {
             return;
         }
-        String one = Messages.get("halftime-participant-one", "%count% participant");
-        String many = Messages.get("halftime-participant-many", "%count% participants");
+        String one = Messages.get("halftime-participant-one");
+        String many = Messages.get("halftime-participant-many");
         int participants = getParticipantCount();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!scores.has(player.getUniqueId())) {
@@ -545,7 +527,7 @@ public class ActiveTournament extends BukkitRunnable {
         }
         playEndSounds(tiers);
         if (ranking.isEmpty()) {
-            Texte.broadcast(Messages.get("no-winner", "Personne n'a participé à ce tournoi"));
+            Texte.broadcast(Messages.get("no-winner"));
             SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
             return;
         }
@@ -559,7 +541,7 @@ public class ActiveTournament extends BukkitRunnable {
                     .addWin(entry.getKey());
             }
             int scoreDisplay = (int) Math.round(entry.getValue());
-            String resultLine = Messages.get("results", "&7(&e#%place%&7) &e%player% &7- %points% %points-name%");
+            String resultLine = Messages.get("results");
             resultLine = resultLine.replace("%place%", String.valueOf(rank))
                 .replace("%player%", nameOf(entry.getKey()))
                 .replace("%points%", String.valueOf(scoreDisplay))
@@ -725,7 +707,6 @@ public class ActiveTournament extends BukkitRunnable {
     }
 
     public void stopTournament() {
-        closed = true;
         cancel();
         hideAllBossBars();
         runEndCommands();

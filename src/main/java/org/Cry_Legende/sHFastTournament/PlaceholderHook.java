@@ -2,6 +2,7 @@ package org.Cry_Legende.sHFastTournament;
 
 import me.clip.placeholderapi.PlaceholderAPI;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 public class PlaceholderHook extends PlaceholderExpansion {
@@ -43,10 +44,9 @@ public class PlaceholderHook extends PlaceholderExpansion {
     }
 
     @Override
-    public String onPlaceholderRequest(Player player, String identifier) {
-        if (player == null) return "";
+    public String onRequest(OfflinePlayer player, String identifier) {
         if ("wins".equals(identifier)) {
-            return String.valueOf(plugin.getWins(player.getUniqueId()));
+            return player == null ? "" : String.valueOf(plugin.getWins(player.getUniqueId()));
         }
         // %shfasttournament_threshold% : part des points du 3e à atteindre pour la récompense de participation, en %
         if ("threshold".equals(identifier)) {
@@ -55,7 +55,7 @@ public class PlaceholderHook extends PlaceholderExpansion {
         // %shfasttournament_gains_top1% (top2, top3, participation) : une ligne par gain, pour le lore d'un menu
         if (identifier.startsWith("gains_")) {
             String reward = plugin.getConfig().getString("settings.log.rewards." + identifier.substring("gains_".length()));
-            return reward == null ? "" : GainLines.of(reward, Messages.get("gain-line", "&8&l ▪ &e%gain%"));
+            return reward == null ? "" : GainLines.of(reward, Messages.get("gain-line"));
         }
         return null;
     }

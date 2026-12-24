@@ -23,7 +23,10 @@
 #   shfasttournament.admin           Toutes les commandes ci-dessus (par défaut : op).
 #   shfasttournament.admin.<start|stop|info|status|custom|reload>   Une commande chacune (par défaut : op).
 #
-# Placeholder : %shfasttournament_wins% = nombre de victoires du joueur.
+# Placeholders (PlaceholderAPI) :
+#   %shfasttournament_wins%          Nombre de victoires du joueur.
+#   %shfasttournament_gains_top1%    Les gains de settings.log.rewards, une ligne chacun, pour un menu (aussi _top2, _top3, _participation).
+#   %shfasttournament_threshold%     participation-threshold, en % (50).
 #
 # ======================================================================== #
 
@@ -257,4 +260,4 @@ tournaments:
     start-commands:
     - 'say Le tournoi %tournament% commence dans %seconds% secondes !'
     end-commands:
-    - say Le tournoi %tournament% est terminé !
+    - 'say Le tournoi %tournament% est terminé !'

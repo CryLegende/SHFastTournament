@@ -13,7 +13,8 @@ commands:
   shfasttournament:
     description: Administration des mini tournois (start, stop, info, status, custom, reload).
     usage: /shfasttournament <start|stop|info|status|custom|reload>
-    aliases: [tournament]
+    aliases:
+      - tournament
 
 permissions:
   shfasttournament.admin:

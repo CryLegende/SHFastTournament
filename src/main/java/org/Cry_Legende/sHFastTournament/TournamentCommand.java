@@ -34,13 +34,13 @@ public class TournamentCommand implements CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         List<String> allowed = allowed(sender);
         if (allowed.isEmpty()) {
-            sender.sendMessage(colorize(Messages.get("no-perm", "&cVous n'avez pas la permission d'utiliser cette commande.")));
+            sender.sendMessage(message("no-perm"));
             return true;
         }
 
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!allowed.contains(sub)) {
-            sender.sendMessage(message("usage", "&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament <%subs%>&7.", "%subs%", String.join("|", allowed)));
+            sender.sendMessage(message("usage", "%subs%", String.join("|", allowed)));
             return true;
         }
 
@@ -48,14 +48,14 @@ public class TournamentCommand implements CommandExecutor {
             case "reload":
                 String error = SHFastTournament.getInstance().reload();
                 if (error == null) {
-                    sender.sendMessage(message("reloaded", "&7&l« &a&lSH &8&l» &7Configuration et messages &arechargés&7."));
+                    sender.sendMessage(message("reloaded"));
                 } else {
-                    sender.sendMessage(message("reload-failed", "&7&l« &c&lSH &8&l» &7Rechargement annulé, l'ancienne configuration reste active : &c%error%&7.", "%error%", error));
+                    sender.sendMessage(message("reload-failed", "%error%", error));
                 }
                 break;
             case "start":
                 if (args.length < 2) {
-                    sender.sendMessage(message("usage-start", "&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament start <id> [force|queue]&7."));
+                    sender.sendMessage(message("usage-start"));
                     return true;
                 }
                 String id = args[1];
@@ -66,9 +66,9 @@ public class TournamentCommand implements CommandExecutor {
                 }
                 if (args.length >= 3 && args[2].equalsIgnoreCase("queue") && SHFastTournament.getInstance().getTournamentManager().mustWait()) {
                     if (SHFastTournament.getInstance().getTournamentManager().enqueue(tournament)) {
-                        sender.sendMessage(message("start-queued", "&7&l« &e&lSH &8&l» &7Le tournoi &e%event-name%&7 partira à la fin de celui en cours.", "%event-name%", tournament.getDisplayName()));
+                        sender.sendMessage(message("start-queued", "%event-name%", tournament.getDisplayName()));
                     } else {
-                        sender.sendMessage(message("already-queued", "&7&l« &c&lSH &8&l» &7Le tournoi &c%event-name%&7 attend déjà la fin de celui en cours.", "%event-name%", tournament.getDisplayName()));
+                        sender.sendMessage(message("already-queued", "%event-name%", tournament.getDisplayName()));
                     }
                     return true;
                 }
@@ -77,31 +77,31 @@ public class TournamentCommand implements CommandExecutor {
                     if (args.length >= 3 && args[2].equalsIgnoreCase("force")) {
                         SHFastTournament.getInstance().getTournamentManager().getActiveTournament().stopTournament();
                         SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
-                        sender.sendMessage(message("start-forced", "&7&l« &e&lSH &8&l» &7Le tournoi en cours a été arrêté par la commande &eforce&7."));
+                        sender.sendMessage(message("start-forced"));
                     } else {
-                        sender.sendMessage(message("already-playing", "&7&l« &c&lSH &8&l» &7Un tournoi est déjà en cours. &c/shfasttournament start %event-id% queue&7 : à sa suite, &cforce&7 : à sa place.", "%event-id%", id));
+                        sender.sendMessage(message("already-playing", "%event-id%", id));
                         return true;
                     }
                 }
                 // Utilisation de la méthode startTournament du TournamentManager
                 SHFastTournament.getInstance().getTournamentManager().startTournament(tournament);
-                sender.sendMessage(message("start-success", "&7&l« &a&lSH &8&l» &7Le tournoi &a%event-name%&7 a commencé.", "%event-name%", tournament.getDisplayName()));
+                sender.sendMessage(message("start-success", "%event-name%", tournament.getDisplayName()));
                 break;
             case "stop":
                 ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
                 if (active == null) {
-                    sender.sendMessage(message("stop-fail", "&7&l« &c&lSH &8&l» &7Aucun tournoi n'est en cours."));
+                    sender.sendMessage(message("stop-fail"));
                     return true;
                 }
                 active.stopTournament();
                 SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
-                sender.sendMessage(message("stop-success", "&7&l« &a&lSH &8&l» &7Le mini tournoi en cours a été arrêté."));
+                sender.sendMessage(message("stop-success"));
                 break;
             case "info":
-                sender.sendMessage(message("info-header", "&7&l« &e&lSH &8&l» &7Liste des tournois disponibles :"));
+                sender.sendMessage(message("info-header"));
                 SHFastTournament.getInstance().getTournamentManager().getTournaments().values().stream()
                     .filter(Tournament::isEnabled)
-                    .forEach(t -> sender.sendMessage(message("info-line", "&7- &e%event-id%&7 : %event-name%", "%event-id%", t.getId(), "%event-name%", t.getDisplayName())));
+                    .forEach(t -> sender.sendMessage(message("info-line", "%event-id%", t.getId(), "%event-name%", t.getDisplayName())));
                 break;
             case "custom":
                 // Utilisation : /shfasttournament custom <id> <player>
@@ -139,7 +139,7 @@ public class TournamentCommand implements CommandExecutor {
                 sendTournamentStatus(sender);
                 break;
             default:
-                sender.sendMessage(message("usage", "&7&l« &c&lSH &8&l» &7Utilisation : &c/shfasttournament <%subs%>&7.", "%subs%", String.join("|", allowed)));
+                sender.sendMessage(message("usage", "%subs%", String.join("|", allowed)));
         }
         return true;
     }
@@ -147,7 +147,7 @@ public class TournamentCommand implements CommandExecutor {
     private void sendTournamentStatus(CommandSender sender) {
         ActiveTournament active = SHFastTournament.getInstance().getTournamentManager().getActiveTournament();
         if (active == null) {
-            sender.sendMessage(colorize(Messages.get("status-no-active", "&7&l« &c&lSH &8&l» &cAucun mini tournoi en cours.")));
+            sender.sendMessage(message("status-no-active"));
             sendQueue(sender);
             return;
         }
@@ -157,7 +157,7 @@ public class TournamentCommand implements CommandExecutor {
         int elapsed = active.getElapsedSeconds();
         int duration = tournament.getTime() * 60;
 
-        String leaderName = Messages.get("status-no-leader", "Aucun");
+        String leaderName = Messages.get("status-no-leader");
         String leaderPoints = "0";
         // Même ordre que le podium : à égalité, l'ordre alphabétique des pseudos
         Map.Entry<UUID, Double> topEntry = active.leader();
@@ -187,7 +187,7 @@ public class TournamentCommand implements CommandExecutor {
     private void sendQueue(CommandSender sender) {
         List<String> queued = SHFastTournament.getInstance().getTournamentManager().queued();
         if (!queued.isEmpty()) {
-            sender.sendMessage(message("status-queue", "&7&l« &e&lSH &8&l» &7En attente : &e%event-ids%&7.", "%event-ids%", String.join(", ", queued)));
+            sender.sendMessage(message("status-queue", "%event-ids%", String.join(", ", queued)));
         }
     }
 
@@ -195,8 +195,8 @@ public class TournamentCommand implements CommandExecutor {
         return ActiveTournament.formatTime(seconds);
     }
 
-    private Component message(String key, String def, String... placeholders) {
-        String text = Messages.get(key, def);
+    private Component message(String key, String... placeholders) {
+        String text = Messages.get(key);
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             text = text.replace(placeholders[i], placeholders[i + 1]);
         }
