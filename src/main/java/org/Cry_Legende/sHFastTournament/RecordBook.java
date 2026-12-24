@@ -50,10 +50,7 @@ final class RecordBook {
     }
 
     private void load() {
-        if (!file.isFile()) {
-            return;
-        }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = FichierDonnees.lire(file, logger);
         synchronized (this) {
             for (String key : yaml.getKeys(false)) {
                 UUID uuid;
@@ -118,7 +115,7 @@ final class RecordBook {
                 scores.forEach(section::set);
             });
             try {
-                EcritureAtomique.ecrire(file, yaml.saveToString());
+                FichierDonnees.ecrire(file, yaml.saveToString());
             } catch (IOException e) {
                 synchronized (this) {
                     dirty = true;

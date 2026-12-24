@@ -71,7 +71,8 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 - `boss-bar` accepte `BLUE`, `GREEN`, `PINK`, `PURPLE`, `RED`, `WHITE` et `YELLOW` (le jeu n'a pas d'autre couleur). Une autre
   valeur donne une barre blanche et un avertissement dans la console à chaque chargement de la config.
 - `wins.yml` et `records.yml` sont écrits hors du fil principal, par un fichier temporaire puis un remplacement : un arrêt
-  en pleine écriture ne les coupe jamais.
+  en pleine écriture ne les coupe jamais. Rendu illisible par une faute à la main, un de ces fichiers est gardé sous le nom
+  `<fichier>.illisible`, jamais écrasé.
 
 ## Joueurs actifs, dégâts, casses des enchants et pêche
 

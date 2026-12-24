@@ -1,12 +1,9 @@
 package org.Cry_Legende.sHFastTournament;
 
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.logging.Logger;
@@ -32,7 +29,7 @@ public class WinsManager {
         this.file = file;
         this.logger = logger;
         this.writer = writer;
-        this.config = YamlConfiguration.loadConfiguration(file);
+        this.config = FichierDonnees.lire(file, logger);
     }
 
     public synchronized int getWins(UUID uuid) {
@@ -59,7 +56,7 @@ public class WinsManager {
                 text = config.saveToString();
             }
             try {
-                EcritureAtomique.ecrire(file, text);
+                FichierDonnees.ecrire(file, text);
             } catch (IOException e) {
                 synchronized (this) {
                     dirty = true;

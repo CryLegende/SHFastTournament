@@ -81,6 +81,20 @@ class WinsManagerTest {
         assertEquals(6, wins.getWins(A));
     }
 
+    /** Une faute faite à la main dans wins.yml ne coûte pas les victoires de tout le monde à la victoire suivante. */
+    @Test
+    void anUnreadableFileIsKeptAside(@TempDir File dir) throws Exception {
+        File file = new File(dir, "wins.yml");
+        String broken = A + ": 5\n" + B + ": '3\n";
+        Files.writeString(file.toPath(), broken, StandardCharsets.UTF_8);
+        Logger quiet = Logger.getAnonymousLogger();
+        quiet.setUseParentHandlers(false);
+        WinsManager wins = new WinsManager(file, quiet, Runnable::run);
+        wins.addWin(A);
+        assertEquals(broken, Files.readString(new File(dir, "wins.yml.illisible").toPath(), StandardCharsets.UTF_8));
+        assertEquals(1, new WinsManager(file, quiet, Runnable::run).getWins(A));
+    }
+
     @Test
     void concurrentWinsAreAllCountedAndTheFileEndsComplete(@TempDir File dir) throws Exception {
         File file = new File(dir, "wins.yml");
