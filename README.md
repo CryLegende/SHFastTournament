@@ -100,6 +100,14 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
 - **Règles affichées** : une ligne sous l'annonce du début (et à la connexion d'un joueur pendant le tournoi) dit ce qui change
   (`note-plugin-breaks`, `note-fishing-speed`, `note-damage-cap` de `messages.yml`). Une ligne laissée vide ne part pas : `note-plugin-breaks` est vide sur SkyHand, la règle des casses va de soi.
 
+## Ce qui compte : objective et blacklist
+
+- Des noms du jeu séparés par des virgules (`STONE,COBBLESTONE`), ou une famille entière entre guillemets : `'#logs'` (bûches),
+  `'#leaves'` (feuilles), `'#skeletons'` (squelettes). Une famille suit le jeu : un nouveau bois y entre tout seul.
+- Un nom qui n'existe pas, un type inconnu ou un `objective` oublié est dit dans la console au démarrage et à chaque `reload`.
+- **Tournois `BLOCK_BREAK`** : un bloc posé pendant le tournoi ne rapporte rien quand il est cassé, même poussé par un piston ou
+  tombé plus bas (sable, gravier).
+
 ## Tournois PLACEHOLDER et commandes de début et de fin
 
 - `type: PLACEHOLDER` : les points d'un joueur sont ce que gagne le placeholder `objective` pendant le tournoi

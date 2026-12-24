@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Type, couleur de la boss bar et mondes exclus d'un tournoi, lus une fois depuis la config. */
@@ -14,7 +13,7 @@ class KindTest {
     private static Tournament tournament(String yaml) throws Exception {
         YamlConfiguration config = new YamlConfiguration();
         config.loadFromString("t:\n" + yaml.indent(2));
-        return new Tournament("t", config.getConfigurationSection("t"));
+        return new Tournament("t", config.getConfigurationSection("t"), (kind, name) -> java.util.Set.of(name));
     }
 
     @Test
@@ -46,18 +45,19 @@ class KindTest {
 
     @Test
     void validBarColorIsKeptInvalidOneFallsBackToWhiteAndIsReported() throws Exception {
-        Tournament red = tournament("boss-bar: RED\n");
+        Tournament red = tournament("type: WALK\ntime: 5\nboss-bar: RED\n");
         assertEquals(net.kyori.adventure.bossbar.BossBar.Color.RED, red.barColor());
-        assertNull(red.invalidBarColor());
+        assertEquals(java.util.List.of(), red.problems());
 
-        Tournament orange = tournament("boss-bar: ORANGE\n");
+        Tournament orange = tournament("type: WALK\ntime: 5\nboss-bar: ORANGE\n");
         assertEquals(net.kyori.adventure.bossbar.BossBar.Color.WHITE, orange.barColor());
-        assertEquals("ORANGE", orange.invalidBarColor());
+        assertEquals(1, orange.problems().size());
+        assertTrue(orange.problems().getFirst().contains("« ORANGE »"), orange.problems().toString());
 
         // NONE (valeur par défaut) reste une barre blanche, sans avertissement
-        Tournament none = tournament("type: WALK\n");
+        Tournament none = tournament("type: WALK\ntime: 5\n");
         assertEquals(net.kyori.adventure.bossbar.BossBar.Color.WHITE, none.barColor());
-        assertNull(none.invalidBarColor());
+        assertEquals(java.util.List.of(), none.problems());
     }
 
     @Test

@@ -9,6 +9,14 @@ enum Kind {
     /** Type inconnu ou absent : le tournoi ne compte rien tout seul. */
     OTHER;
 
+    /** Vrai si « objective » dit ce qui compte ; les autres types ne le lisent pas. */
+    boolean readsObjective() {
+        return switch (this) {
+            case JUMP, WALK, TAKE_DAMAGE, OTHER -> false;
+            default -> true;
+        };
+    }
+
     /** Insensible à la casse ; un nom inconnu donne OTHER. */
     static Kind of(String type) {
         if (type == null) {

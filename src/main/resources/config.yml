@@ -163,14 +163,28 @@ settings:
 #   time              Durée en minutes.
 #   display-name      Nom affiché (codes couleur avec &).
 #   description       Description affichée aux joueurs.
-#   type              BLOCK_BREAK, BLOCK_PLACE, KILL_ENTITY, TAKE_DAMAGE, MAKE_DAMAGE, FISHING, JUMP,
-#                     WALK, ITEM_PICKUP, SMELT, CROPS_BREAK, CRAFT, CUSTOM (points ajoutés par /shfasttournament custom)
-#                     ou PLACEHOLDER (points = ce que gagne le placeholder 'objective' pendant le tournoi, lu
-#                     chaque seconde pour chaque joueur connecté ; demande PlaceholderAPI).
-#                     BLOCK_PLACE ne compte pas ce qu'un outil transforme (terre labourée, chemin, bûche écorcée).
-#   objective         "NONE" ou identifiants séparés par des virgules (blocs, entités ou items selon le type) ;
-#                     pour PLACEHOLDER, le placeholder entre % (exemple : '%cookieclicker_clickerclicks%').
-#   blacklist         "NONE" ou identifiants exclus, séparés par des virgules.
+#   type              Ce qui rapporte des points :
+#                       BLOCK_BREAK   casser un bloc (sauf ceux que les joueurs posent pendant le tournoi)
+#                       BLOCK_PLACE   poser un bloc, une fois par emplacement (ni terre labourée, ni chemin, ni bûche écorcée)
+#                       CROPS_BREAK   récolter une culture mûre
+#                       KILL_ENTITY   tuer une créature
+#                       MAKE_DAMAGE   les dégâts donnés en frappant, pas ceux d'une flèche
+#                       TAKE_DAMAGE   la vie perdue
+#                       FISHING       une prise à la canne à pêche
+#                       JUMP          un saut (settings.jump)
+#                       WALK          un bloc parcouru à pied (ni vol, ni monture, ni eau ; tourner sur place ne rapporte rien)
+#                       ITEM_PICKUP   ramasser un objet, une pile compte pour un (sauf ce que le joueur a jeté)
+#                       SMELT         sortir un objet d'un four
+#                       CRAFT         fabriquer un objet
+#                       CUSTOM        les points ajoutés par /shfasttournament custom
+#                       PLACEHOLDER   ce que gagne le placeholder « objective » pendant le tournoi, lu chaque seconde pour chaque
+#                                     joueur connecté (demande PlaceholderAPI)
+#   objective         Ce qui compte. NONE = tout. Sinon des noms du jeu séparés par des virgules : blocs, créatures ou objets selon
+#                     le type. '#logs' prend une famille entière du jeu (#logs les bûches, #leaves les feuilles, #skeletons les
+#                     squelettes), avec ce qu'une mise à jour y ajoutera ; il se met entre guillemets. Un nom inconnu est dit dans la
+#                     console. CUSTOM : le mot à donner à la commande. PLACEHOLDER : le placeholder entre %
+#                     (exemple : '%cookieclicker_clickerclicks%').
+#   blacklist         Ce qui ne compte pas, écrit comme objective. NONE = rien.
 #   points-name       Unité des points dans les messages.
 #   boss-bar          BLUE, GREEN, PINK, PURPLE, RED, WHITE ou YELLOW. NONE : barre blanche. Une autre valeur donne aussi une
 #                     barre blanche, avec un avertissement dans la console à chaque chargement.
@@ -195,8 +209,31 @@ tournaments:
     blacklist: NONE
     points-name: bloc(s) miné(s)
     boss-bar: WHITE
+    ignore-plugin-breaks: false
     worlds-blacklist:
     - spawn
+  bucheron:
+    enabled: true
+    time: 10
+    display-name: Bûcheron
+    description: Coupez le plus de bois pour gagner !
+    type: BLOCK_BREAK
+    objective: '#logs'
+    blacklist: NONE
+    points-name: bûche(s) coupée(s)
+    boss-bar: GREEN
+    ignore-plugin-breaks: true
+  pecheur:
+    enabled: true
+    time: 10
+    display-name: Pêcheur
+    description: Pêchez le plus de poissons pour gagner !
+    type: FISHING
+    objective: '#fishes'
+    blacklist: NONE
+    points-name: poisson(s) pêché(s)
+    boss-bar: BLUE
+    wait-multiplier: 1
   tournoi-custom:
     enabled: false
     time: 5

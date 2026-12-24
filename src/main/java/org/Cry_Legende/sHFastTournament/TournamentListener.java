@@ -251,7 +251,9 @@ public class TournamentListener implements Listener {
         if (!(event.getDamager() instanceof Player player)) return;
 
         Tournament tournament = active.getTournament();
-        if (tournament.isBlacklisted(event.getEntity().getType().name())) return;
+        String entityType = event.getEntity().getType().name();
+        if (!tournament.acceptsObjective(entityType)) return;
+        if (tournament.isBlacklisted(entityType)) return;
         if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
 
         if (!plugin.capDamageToHealth()) {
@@ -348,9 +350,13 @@ public class TournamentListener implements Listener {
         if (!(event.getEntity() instanceof Player player)) return;
         ActiveTournament active = running(Kind.ITEM_PICKUP);
         if (active == null) return;
-        if (active.getTournament().isWorldBlacklisted(player.getWorld().getName())) return;
+        Tournament tournament = active.getTournament();
+        if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
         // Jeter un objet puis le ramasser ne compte pas
         if (player.getUniqueId().equals(event.getItem().getThrower())) return;
+        String itemType = event.getItem().getItemStack().getType().name();
+        if (!tournament.acceptsObjective(itemType)) return;
+        if (tournament.isBlacklisted(itemType)) return;
         active.addScore(player, 1);
     }
 

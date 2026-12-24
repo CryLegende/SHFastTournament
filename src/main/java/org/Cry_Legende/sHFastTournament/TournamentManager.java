@@ -2,12 +2,12 @@ package org.Cry_Legende.sHFastTournament;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 public class TournamentManager {
@@ -34,22 +34,20 @@ public class TournamentManager {
     }
 
     void loadTournaments() {
-        FileConfiguration config = SHFastTournament.getInstance().getConfig();
-        ConfigurationSection tournamentsSection = config.getConfigurationSection("tournaments");
+        SHFastTournament plugin = SHFastTournament.getInstance();
+        ConfigurationSection tournamentsSection = plugin.getConfig().getConfigurationSection("tournaments");
         if (tournamentsSection == null) {
-            SHFastTournament.getInstance().getLogger().warning("Aucune configuration de tournois trouvée !");
+            plugin.getLogger().warning("config.yml : la section tournaments est vide, aucun tournoi ne partira.");
             tournaments.clear();
             return;
         }
+        Tournament.Names names = new GameNames();
         Map<String, Tournament> loaded = new HashMap<>();
         for (String key : tournamentsSection.getKeys(false)) {
             ConfigurationSection section = tournamentsSection.getConfigurationSection(key);
             if (section != null) {
-                Tournament tournament = new Tournament(key, section);
-                if (tournament.invalidBarColor() != null) {
-                    SHFastTournament.getInstance().getLogger().warning("Tournoi " + key + " : boss-bar '" + tournament.invalidBarColor()
-                        + "' n'est pas une couleur de boss bar (BLUE, GREEN, PINK, PURPLE, RED, WHITE, YELLOW), la barre sera blanche.");
-                }
+                Tournament tournament = new Tournament(key, section, names);
+                tournament.problems().forEach(problem -> plugin.getLogger().warning("config.yml, tournaments." + key + " : " + problem));
                 loaded.put(key, tournament);
             }
         }
@@ -58,8 +56,13 @@ public class TournamentManager {
         tournaments.putAll(loaded);
     }
 
+    /** Le tournoi de cet id, écrit avec ou sans ses majuscules ; null s'il n'existe pas. */
     public Tournament getTournament(String id) {
-        return tournaments.get(id);
+        Tournament exact = tournaments.get(id);
+        if (exact != null) {
+            return exact;
+        }
+        return tournaments.values().stream().filter(t -> t.getId().equalsIgnoreCase(id)).findFirst().orElse(null);
     }
 
     public Map<String, Tournament> getTournaments() {
@@ -116,7 +119,7 @@ public class TournamentManager {
      */
     public void startTournament(Tournament tournament) {
         if (activeTournament != null) {
-            Bukkit.getLogger().warning("Un tournoi est déjà en cours !");
+            SHFastTournament.getInstance().getLogger().warning("Tournoi " + tournament.getId() + " non lancé : un autre est en cours.");
             return;
         }
         if (pendingTournamentTask != null) {
@@ -159,9 +162,8 @@ public class TournamentManager {
                 if (!enough) return;
 
                 if (pendingTournamentTask == null) {
-                    Object intervalObj = plugin.getConfig().get("settings.interval", "10");
-                    int delayMinutes = parseInterval(intervalObj);
-                    Bukkit.getLogger().info("Tournoi automatique programmé dans " + delayMinutes + " minute(s) ("
+                    int delayMinutes = parseInterval(plugin.getConfig().get("settings.interval"), plugin.getLogger());
+                    plugin.getLogger().info("Tournoi automatique programmé dans " + delayMinutes + " minute(s) ("
                         + plugin.activePlayers().count() + " joueur(s) actif(s) sur " + Bukkit.getOnlinePlayers().size() + " en ligne).");
                     pendingTournamentTask = new BukkitRunnable() {
                         @Override
@@ -175,7 +177,7 @@ public class TournamentManager {
                                 .filter(Tournament::isEnabled)
                                 .collect(Collectors.toList());
                             if (enabledTournaments.isEmpty()) {
-                                Bukkit.getLogger().warning("Aucun tournoi activé dans la configuration !");
+                                plugin.getLogger().warning("config.yml : aucun tournoi n'est activé (enabled: true), rien ne part.");
                                 return;
                             }
                             Tournament randomTournament = enabledTournaments.get(ThreadLocalRandom.current().nextInt(enabledTournaments.size()));
@@ -189,32 +191,16 @@ public class TournamentManager {
         autoSchedulerTask.runTaskTimer(SHFastTournament.getInstance(), 20L, 20L);
     }
 
-    /**
-     * Analyse l'objet interval (chaîne ou nombre) et renvoie un délai en minutes.
-     */
-    int parseInterval(Object intervalObj) {
-        String intervalStr = String.valueOf(intervalObj);
-        if (intervalStr.contains("-")) {
-            String[] parts = intervalStr.split("-");
-            try {
-                int min = Integer.parseInt(parts[0].trim());
-                int max = Integer.parseInt(parts[1].trim());
-                // Bornes inversées (ex. "40-24") : nextInt planterait à chaque seconde du planificateur
-                if (max < min) {
-                    int tmp = min;
-                    min = max;
-                    max = tmp;
-                }
-                return ThreadLocalRandom.current().nextInt(max - min + 1) + min;
-            } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
-                return 10;
-            }
-        } else {
-            try {
-                return Integer.parseInt(intervalStr.trim());
-            } catch (NumberFormatException e) {
-                return 10;
-            }
+    /** Délai en minutes tiré dans settings.interval : un nombre (« 3 ») ou une plage (« 24-40 », lue aussi à l'envers). Illisible : 10 minutes. */
+    static int parseInterval(Object interval, Logger logger) {
+        String[] bounds = String.valueOf(interval).split("-", 2);
+        try {
+            int first = Integer.parseInt(bounds[0].trim());
+            int last = bounds.length == 1 ? first : Integer.parseInt(bounds[1].trim());
+            return ThreadLocalRandom.current().nextInt(Math.min(first, last), Math.max(first, last) + 1);
+        } catch (NumberFormatException e) {
+            logger.warning("config.yml, settings.interval : « " + interval + " » n'est ni un nombre de minutes ni une plage comme 24-40, 10 minutes prises.");
+            return 10;
         }
     }
 }
