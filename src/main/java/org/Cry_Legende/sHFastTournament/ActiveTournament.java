@@ -2,6 +2,7 @@ package org.Cry_Legende.sHFastTournament;
 
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.block.Block;

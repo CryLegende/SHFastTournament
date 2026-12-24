@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHFastTournament;
 
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
