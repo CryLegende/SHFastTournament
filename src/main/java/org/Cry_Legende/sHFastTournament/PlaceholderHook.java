@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHFastTournament;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
@@ -40,7 +40,7 @@ public class PlaceholderHook extends PlaceholderExpansion {
 
     /** Texte avec les placeholders du joueur remplacés (PlaceholderAPI doit être activé). */
     static String parse(Player player, String text) {
-        return PlaceholderAPI.setPlaceholders(player, text);
+        return Variables.remplacer(player, text);
     }
 
     @Override
