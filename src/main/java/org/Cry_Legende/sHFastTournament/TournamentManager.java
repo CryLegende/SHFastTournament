@@ -80,6 +80,26 @@ public class TournamentManager {
         }
     }
 
+    /** Jusqu'à cet instant (en millisecondes), aucun tournoi ne part tout seul. */
+    private volatile long pausedUntil;
+
+    /**
+     * Aucun tournoi automatique ni en attente ne part pendant ce nombre de minutes : une soirée garde le chat et l'écran des
+     * joueurs. Celui qui tourne finit normalement, et un départ demandé par le staff reste possible. 0 : la pause s'arrête.
+     */
+    void pause(int minutes) {
+        pausedUntil = System.currentTimeMillis() + Math.max(0, minutes) * 60_000L;
+    }
+
+    /** Minutes qui restent à la pause, 0 s'il n'y en a pas. */
+    int pauseMinutes() {
+        return pauseMinutes(pausedUntil, System.currentTimeMillis());
+    }
+
+    static int pauseMinutes(long until, long now) {
+        return (int) Math.max(0, (until - now + 59_999L) / 60_000L);
+    }
+
     /** Vrai si un tournoi demandé avec « queue » doit attendre : un autre tourne, ou d'autres attendent déjà. */
     boolean mustWait() {
         return activeTournament != null || !queue.isEmpty();
@@ -144,6 +164,11 @@ public class TournamentManager {
                     gate.reset();
                     return;
                 }
+                // Une pause demandée par une soirée : les tournois en attente partent après elle
+                if (System.currentTimeMillis() < pausedUntil) {
+                    gate.reset();
+                    return;
+                }
                 // Un tournoi en attente passe avant tout tournoi automatique
                 if (!queue.isEmpty()) {
                     gate.reset();
@@ -169,6 +194,10 @@ public class TournamentManager {
                         @Override
                         public void run() {
                             pendingTournamentTask = null;
+                            // En pause : un nouveau délai est tiré une fois la pause finie
+                            if (System.currentTimeMillis() < pausedUntil) {
+                                return;
+                            }
                             // Les joueurs sont peut-être partis ou passés AFK pendant l'attente : le compte à rebours se relance seul
                             if (!plugin.activePlayers().atLeast(plugin.getConfig().getInt("settings.minimum-players", 10))) {
                                 return;

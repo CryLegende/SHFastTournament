@@ -11,8 +11,8 @@ softdepend:
 
 commands:
   shfasttournament:
-    description: Administration des mini tournois (start, stop, info, status, custom, reload).
-    usage: /shfasttournament <start|stop|info|status|custom|reload>
+    description: Administration des mini tournois (start, stop, pause, info, status, custom, reload).
+    usage: /shfasttournament <start|stop|pause|info|status|custom|reload>
     aliases:
       - tournament
 
@@ -23,6 +23,7 @@ permissions:
     children:
       shfasttournament.admin.start: true
       shfasttournament.admin.stop: true
+      shfasttournament.admin.pause: true
       shfasttournament.admin.info: true
       shfasttournament.admin.status: true
       shfasttournament.admin.custom: true
@@ -32,6 +33,9 @@ permissions:
     default: op
   shfasttournament.admin.stop:
     description: /shfasttournament stop
+    default: op
+  shfasttournament.admin.pause:
+    description: /shfasttournament pause <minutes>
     default: op
   shfasttournament.admin.info:
     description: /shfasttournament info

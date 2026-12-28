@@ -138,6 +138,7 @@ Les caisses et le KOTH l'appellent par son alias `/tournament`, ou par `shfastto
 |---|---|---|---|
 | `/shfasttournament start <id> [force\|queue]` | `/tournament` | Démarre un tournoi. Si un autre tourne : `force` l'arrête, `queue` attend sa fin. | `shfasttournament.admin.start` |
 | `/shfasttournament stop` | `/tournament` | Arrête le tournoi en cours. Un tournoi en attente part ensuite. | `shfasttournament.admin.stop` |
+| `/shfasttournament pause <minutes>` | `/tournament` | Aucun tournoi ne part tout seul pendant ce temps (soirée, spectacle). Celui qui tourne finit, ceux en attente partent après. `0` arrête la pause. | `shfasttournament.admin.pause` |
 | `/shfasttournament info` | `/tournament` | Liste les tournois activés. | `shfasttournament.admin.info` |
 | `/shfasttournament status` | `/tournament` | Statut du tournoi en cours et tournois en attente. | `shfasttournament.admin.status` |
 | `/shfasttournament custom <objective> <joueur>` | `/tournament` | Ajoute un point au joueur si le tournoi en cours est de type `CUSTOM` et a ce mot en `objective` (`BOX`, `ROI`…). Sinon rien ne se passe, et un membre du staff lit pourquoi. | `shfasttournament.admin.custom` |
@@ -150,6 +151,7 @@ Les caisses et le KOTH l'appellent par son alias `/tournament`, ou par `shfastto
 | `shfasttournament.admin` | Toutes les commandes d'administration. | `op` |
 | `shfasttournament.admin.start` | `/shfasttournament start`. | `op` |
 | `shfasttournament.admin.stop` | `/shfasttournament stop`. | `op` |
+| `shfasttournament.admin.pause` | `/shfasttournament pause`. | `op` |
 | `shfasttournament.admin.info` | `/shfasttournament info`. | `op` |
 | `shfasttournament.admin.status` | `/shfasttournament status`. | `op` |
 | `shfasttournament.admin.custom` | `/shfasttournament custom`. | `op` |

@@ -11,6 +11,8 @@
 #   /shfasttournament start <id> [force|queue]  Démarre un tournoi. Si un autre tourne : 'force' l'arrête, 'queue' attend sa fin
 #                                           (plus settings.queue-delay secondes) et passe avant tout tournoi automatique.
 #   /shfasttournament stop                  Arrête le tournoi en cours. Un tournoi en attente part ensuite.
+#   /shfasttournament pause <minutes>       Aucun tournoi ne part tout seul pendant ce temps : une soirée garde l'écran des joueurs. Celui
+#                                           qui tourne finit, ceux en attente partent après. 0 arrête la pause ; un redémarrage aussi.
 #   /shfasttournament info                  Liste les tournois activés.
 #   /shfasttournament status                Affiche le statut du tournoi en cours.
 #   /shfasttournament custom <objective> <joueur>  Ajoute un point au joueur si le tournoi en cours est de type CUSTOM et a ce mot
@@ -22,7 +24,7 @@
 #
 # Permissions :
 #   shfasttournament.admin           Toutes les commandes ci-dessus (par défaut : op).
-#   shfasttournament.admin.<start|stop|info|status|custom|reload>   Une commande chacune (par défaut : op).
+#   shfasttournament.admin.<start|stop|pause|info|status|custom|reload>   Une commande chacune (par défaut : op).
 #
 # Placeholders (PlaceholderAPI) :
 #   %shfasttournament_wins%          Nombre de victoires du joueur.

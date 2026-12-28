@@ -13,11 +13,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** /shfasttournament (alias /tournament) : start, stop, info, status, custom et reload. */
+/** /shfasttournament (alias /tournament) : start, stop, pause, info, status, custom et reload. */
 public class TournamentCommand implements CommandExecutor {
 
     /** Sous-commandes dans l'ordre d'affichage ; chacune demande {@code shfasttournament.admin.<nom>}. */
-    static final List<String> SUBS = List.of("start", "stop", "info", "status", "custom", "reload");
+    static final List<String> SUBS = List.of("start", "stop", "pause", "info", "status", "custom", "reload");
     static final String PERMISSION_PREFIX = "shfasttournament.admin.";
 
     /** Sous-commandes que l'expéditeur peut utiliser. */
@@ -97,6 +97,15 @@ public class TournamentCommand implements CommandExecutor {
                 active.stopTournament();
                 SHFastTournament.getInstance().getTournamentManager().setActiveTournament(null);
                 sender.sendMessage(message("stop-success"));
+                break;
+            case "pause":
+                int minutes = args.length < 2 ? -1 : minutes(args[1]);
+                if (minutes < 0) {
+                    sender.sendMessage(message("usage-pause"));
+                    return true;
+                }
+                SHFastTournament.getInstance().getTournamentManager().pause(minutes);
+                sender.sendMessage(minutes == 0 ? message("pause-end") : message("pause-success", "%minutes%", String.valueOf(minutes)));
                 break;
             case "info":
                 sender.sendMessage(message("info-header"));
@@ -179,8 +188,22 @@ public class TournamentCommand implements CommandExecutor {
         sendQueue(sender);
     }
 
-    /** Les tournois en attente, s'il y en a. */
+    /** Un nombre de minutes, de 0 à une journée ; -1 s'il est illisible. */
+    static int minutes(String text) {
+        try {
+            int value = Integer.parseInt(text.trim());
+            return value < 0 || value > 1440 ? -1 : value;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** La pause en cours et les tournois en attente, s'il y en a. */
     private void sendQueue(CommandSender sender) {
+        int pause = SHFastTournament.getInstance().getTournamentManager().pauseMinutes();
+        if (pause > 0) {
+            sender.sendMessage(message("status-pause", "%minutes%", String.valueOf(pause)));
+        }
         List<String> queued = SHFastTournament.getInstance().getTournamentManager().queued();
         if (!queued.isEmpty()) {
             sender.sendMessage(message("status-queue", "%event-ids%", String.join(", ", queued)));

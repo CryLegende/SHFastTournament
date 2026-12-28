@@ -41,6 +41,9 @@ public class TournamentTabCompleter implements TabCompleter {
         if (sub.equals("start") && args.length == 3) {
             return List.of("force", "queue");
         }
+        if (sub.equals("pause") && args.length == 2) {
+            return List.of("0", "30", "60");
+        }
         if (sub.equals("custom") && args.length == 2) {
             ActiveTournament active = manager.getActiveTournament();
             return active != null && active.kind() == Kind.CUSTOM ? List.of(active.getTournament().getObjective()) : List.of();
