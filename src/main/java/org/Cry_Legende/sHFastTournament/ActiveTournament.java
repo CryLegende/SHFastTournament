@@ -152,7 +152,9 @@ public class ActiveTournament extends BukkitRunnable {
             addNote(notes, Messages.get("note-plugin-breaks"));
         }
         if (kind == Kind.FISHING && tournament.waitMultiplier() != 1.0) {
-            addNote(notes, Messages.get("note-fishing-speed").replace("%speed%", FishingSpeed.speedText(tournament.waitMultiplier())));
+            addNote(notes, Messages.get("note-fishing-speed")
+                .replace("%percent%", FishingSpeed.percentText(tournament.waitMultiplier()))
+                .replace("%speed%", FishingSpeed.speedText(tournament.waitMultiplier())));
         }
         if (kind == Kind.MAKE_DAMAGE && SHFastTournament.getInstance().capDamageToHealth()) {
             addNote(notes, Messages.get("note-damage-cap"));

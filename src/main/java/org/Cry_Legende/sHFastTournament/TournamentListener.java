@@ -8,6 +8,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Damageable;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
@@ -32,6 +33,7 @@ import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -228,8 +230,8 @@ public class TournamentListener implements Listener {
 
     /**
      * Le lancer d'une canne pendant un tournoi de pêche : l'attente du poisson est multipliée par le facteur du tournoi
-     * ({@code wait-multiplier}). Les bornes sont celles que le jeu et les autres plugins ont déjà réglées à ce moment ; l'Appât
-     * se retranche ensuite du tirage et reste donc appliqué. Rien n'est gardé : le crochet suivant repart des valeurs du jeu.
+     * ({@code wait-multiplier}). Les bornes sont celles que le jeu et les autres plugins ont déjà réglées à ce moment, et le
+     * facteur porte sur ce qui reste une fois l'Appât retranché. Rien n'est gardé : le crochet suivant repart des valeurs du jeu.
      */
     private void speedUpHook(Tournament tournament, PlayerFishEvent event) {
         double factor = tournament.waitMultiplier();
@@ -237,8 +239,15 @@ public class TournamentListener implements Listener {
         Player player = event.getPlayer();
         if (tournament.isWorldBlacklisted(player.getWorld().getName())) return;
         FishHook hook = event.getHook();
-        int[] wait = FishingSpeed.scale(hook.getMinWaitTime(), hook.getMaxWaitTime(), factor);
+        int[] wait = FishingSpeed.scale(hook.getMinWaitTime(), hook.getMaxWaitTime(), lureTicks(player, event.getHand(), hook), factor);
         hook.setWaitTime(wait[0], wait[1]);
+    }
+
+    /** Ce que l'Appât de la canne lancée va retirer à l'attente, en ticks. */
+    private static int lureTicks(Player player, EquipmentSlot hand, FishHook hook) {
+        if (!hook.getApplyLure()) return 0;
+        ItemStack rod = player.getInventory().getItem(hand != null ? hand : EquipmentSlot.HAND);
+        return FishingSpeed.LURE_TICKS * rod.getEnchantmentLevel(Enchantment.LURE);
     }
 
     /**

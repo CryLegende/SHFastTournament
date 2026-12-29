@@ -96,9 +96,9 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
   qu'un autre plugin casse en plus (zone d'une houe, arbre abattu d'un coup). Le jeu émet exactement un `BlockBreakEvent` pour le
   coup d'un joueur ; un plugin qui casse d'autres blocs doit émettre un événement dérivé. SHEnchants le fait avec
   `break-events: typed` : sans cela, ces casses comptent comme celles du joueur.
-- **`wait-multiplier`** (par tournoi `FISHING`) : facteur de l'attente avant la touche pendant le tournoi, `0.5` = attente divisée
-  par deux (mesuré sur un micro serveur : 21 s du lancer à la touche hors tournoi, 12 s en tournoi). Il s'applique au lancer, aux bornes d'attente que le jeu et les autres plugins ont déjà réglées ; l'Appât
-  se retranche ensuite et reste appliqué. Rien n'est gardé après le tournoi : le lancer suivant repart des valeurs du jeu.
+- **`wait-multiplier`** (par tournoi `FISHING`) : facteur de l'attente avant la touche pendant le tournoi, `0.75` = un
+  quart d'attente en moins. Il s'applique au lancer, sur l'attente qui reste une fois l'Appât de la canne et les réglages des
+  autres plugins déduits : une canne Appât III gagne la même part qu'une canne nue, jamais une touche immédiate. Rien n'est gardé après le tournoi : le lancer suivant repart des valeurs du jeu.
 - **Règles affichées** : une ligne sous l'annonce du début (et à la connexion d'un joueur pendant le tournoi) dit ce qui change
   (`note-plugin-breaks`, `note-fishing-speed`, `note-damage-cap` de `messages.yml`). Une ligne laissée vide ne part pas : `note-plugin-breaks` est vide sur SkyHand, la règle des casses va de soi.
 
