@@ -100,7 +100,7 @@ slime, souffle et canons ne comptent pas). Deux sauts comptés d'un même joueur
   quart d'attente en moins. Il s'applique au lancer, sur l'attente qui reste une fois l'Appât de la canne et les réglages des
   autres plugins déduits : une canne Appât III gagne la même part qu'une canne nue, jamais une touche immédiate. Rien n'est gardé après le tournoi : le lancer suivant repart des valeurs du jeu.
 - **Règles affichées** : une ligne sous l'annonce du début (et à la connexion d'un joueur pendant le tournoi) dit ce qui change
-  (`note-plugin-breaks`, `note-fishing-speed`, `note-damage-cap` de `messages.yml`). Une ligne laissée vide ne part pas : `note-plugin-breaks` est vide sur SkyHand, la règle des casses va de soi.
+  (`note-plugin-breaks`, `note-fishing-speed`, `note-damage-cap` de `messages.yml`). Une ligne laissée vide ne part pas : `note-plugin-breaks` et `note-damage-cap` sont vides sur SkyHand, ces règles vont de soi ou embrouillent.
 
 ## Ce qui compte : objective et blacklist
 

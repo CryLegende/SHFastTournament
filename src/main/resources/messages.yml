@@ -25,7 +25,7 @@ note-plugin-breaks: ''
 # elle est divisée (2 pour 0.5).
 note-fishing-speed: '&7&l« &e&lSH &8&l» &7L''attente d''une touche est réduite de &e%percent% % &7en tournoi.'
 # Tournois de dégâts quand settings.damage.cap-to-health est vrai.
-note-damage-cap: '&7&l« &e&lSH &8&l» &7Un coup compte au plus la vie restante de la cible.'
+note-damage-cap: ''
 tournament-end:
 - ''
 - '&7&l« &5&lMini tournoi &8&l» &7Fin du tournoi: &a%event-name%'
